@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MTM Telang — MasTulungMas Telang | Cepat dan Tepat</title>
+    <meta name="description" content="Layanan Ojek Kampus, Antar Makanan, Kurir, dan Jasa Lainnya di area Telang, Kampus UTM, Kamal, Bangkalan hingga Surabaya. Cepat dan Tepat.">
+    <meta name="theme-color" content="#C81E1E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MTM Telang">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23C81E1E'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='800' font-size='22'%3EMTM%3C/text%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Leaflet.js untuk Peta Google Maps Road Tiles & Rute OSRM -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            DEFAULT: '#C81E1E',
+                            dark: '#9B1C1C',
+                            light: '#E02424',
+                            soft: '#FEF2F2',
+                        },
+                        ink: '#111827',
+                        muted: '#6B7280',
+                        canvas: '#F5F6F8',
+                        ok: '#059669',
+                        warn: '#D97706',
+                    },
+                    boxShadow: {
+                        soft: '0 4px 20px -2px rgba(17, 24, 39, 0.06)',
+                        float: '0 10px 28px -4px rgba(17, 24, 39, 0.14)',
+                        'brand-glow': '0 10px 22px -6px rgba(200, 30, 30, 0.42)',
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #E5E7EB;
+            color: #111827;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+        .app-shell {
+            max-width: 430px;
+            min-height: 100vh;
+            margin: 0 auto;
+            background: #F5F6F8;
+            position: relative;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
+            overflow-x: hidden;
+        }
+        @media (max-width: 480px) {
+            body { background-color: #F5F6F8; }
+            .app-shell { max-width: 100%; box-shadow: none; }
+        }
+        .screen {
+            display: none;
+            min-height: 100vh;
+            animation: fadeIn 0.22s ease-out;
+        }
+        .screen.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pressable {
+            transition: transform 0.14s ease, opacity 0.14s ease;
+        }
+        .pressable:active {
+            transform: scale(0.97);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Toggle Switch */
+        .toggle-cb:checked + .toggle-bg {
+            background-color: #059669;
+        }
+        .toggle-cb:checked + .toggle-bg .toggle-dot {
+            transform: translateX(20px);
+        }
+        /* Map Pins */
+        .pin-dot {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            color: #fff;
+            font-weight: 800;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2.5px solid #fff;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+        }
+        .pin-pickup { background: #059669; }
+        .pin-dropoff { background: #C81E1E; }
+        .driver-marker {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2.5px solid #fff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+            font-size: 15px;
+            transition: transform 0.2s ease;
+        }
+        .driver-marker.avail { background: #059669; color: #fff; }
+        .driver-marker.busy { background: #D97706; color: #fff; }
+        .driver-marker.selected { transform: scale(1.22); ring: 3px solid #C81E1E; background: #C81E1E; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <!-- Offline Indicator Banner -->
+    <div id="offline-banner" class="hidden fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-[9999] bg-amber-600 text-white text-[11px] font-bold text-center py-1.5 px-3">
+        Koneksi internet terputus. Beberapa fitur peta mungkin tidak termuat.
+    </div>
+
+    <!-- Global Toast Notification -->
+    <div id="toast-box" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[90%] max-w-[390px] z-[9998] bg-ink text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-float flex items-center gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-red-400 flex-shrink-0"></i>
+        <span id="toast-msg" class="leading-snug">Notifikasi</span>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 1. SCREEN LOGIN & DAFTAR AKUN KONSUMEN     -->
+    <!-- ========================================== -->
+    <section id="screen-login" class="screen active bg-white px-6 pt-10 pb-8">
+        <div class="flex flex-col items-center text-center mb-6">
+            <!-- Logo Vektor Modern MTM Telang -->
+            <div class="w-20 h-20 rounded-[1.75rem] bg-gradient-to-br from-brand to-brand-dark shadow-brand-glow flex items-center justify-center mb-3.5 relative overflow-hidden">
+                <svg viewBox="0 0 80 80" class="w-16 h-16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 34H24M6 42H20M12 50H22" stroke="white" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+                    <circle cx="32" cy="54" r="7" stroke="white" stroke-width="3.5"/>
+                    <circle cx="58" cy="54" r="7" stroke="white" stroke-width="3.5"/>
+                    <path d="M32 54H46L54 38H44L38 45H28" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M51 32H60L57 46" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="43" cy="24" r="5" fill="white"/>
+                    <path d="M34 36C36 31 41 29 46 31L51 34" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M23 26H35L32 36H20L23 26Z" fill="#FDE047"/>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-extrabold tracking-tight text-ink">MTM <span class="text-brand">Telang</span></h1>
+            <p class="text-xs font-semibold text-muted mt-0.5">MasTulungMas Telang • Cepat dan Tepat</p>
+        </div>
+
+        <!-- Switcher Masuk / Daftar Akun -->
+        <div class="grid grid-cols-2 bg-canvas p-1.5 rounded-2xl mb-5">
+            <button type="button" onclick="switchAuthTab('login')" id="auth-tab-login" class="py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm">Masuk</button>
+            <button type="button" onclick="switchAuthTab('register')" id="auth-tab-register" class="py-2 text-xs font-semibold rounded-xl text-muted">Daftar Baru</button>
+        </div>
+
+        <!-- Form Masuk -->
+        <form id="form-login" onsubmit="handleLoginSubmit(event)" class="space-y-3.5">
+            <div>
+                <label class="block text-[11px] font-bold text-ink mb-1.5">Email Akun</label>
+                <input id="login-email" type="email" required placeholder="nama@email.com" class="w-full px-4 py-3 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white transition">
+            </div>
+            <div>
+                <div class="flex justify-between items-center mb-1.5">
+                    <label class="text-[11px] font-bold text-ink">Kata Sandi</label>
+                    <button type="button" onclick="openModal('modal-forgot')" class="text-[11px] font-bold text-brand">Lupa sandi?</button>
+                </div>
+                <input id="login-pass" type="password" required placeholder="Masukkan kata sandi" class="w-full px-4 py-3 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white transition">
+            </div>
+
+            <label class="flex items-start gap-2.5 pt-1 cursor-pointer">
+                <input id="login-terms" type="checkbox" required class="mt-0.5 w-4 h-4 rounded accent-brand">
+                <span class="text-[11px] text-muted leading-relaxed">
+                    Saya menyetujui <button type="button" onclick="openModal('modal-terms')" class="text-brand font-bold underline">Syarat & Ketentuan</button> serta <button type="button" onclick="openModal('modal-terms')" class="text-brand font-bold underline">Kebijakan Privasi</button> MTM Telang.
+                </span>
+            </label>
+
+            <button type="submit" class="pressable w-full py-3.5 bg-brand hover:bg-brand-dark text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                Masuk Sekarang
+            </button>
+        </form>
+
+        <!-- Form Daftar Konsumen Baru -->
+        <form id="form-register" onsubmit="handleConsumerRegister(event)" class="hidden space-y-3">
+            <div>
+                <label class="block text-[11px] font-bold text-ink mb-1">Nama Lengkap</label>
+                <input id="reg-name" type="text" required placeholder="Nama lengkap Anda" class="w-full px-4 py-2.5 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-ink mb-1">Nomor WhatsApp Aktif</label>
+                <input id="reg-wa" type="tel" required placeholder="08xxxxxxxxxx" class="w-full px-4 py-2.5 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-ink mb-1">Email</label>
+                <input id="reg-email" type="email" required placeholder="nama@email.com" class="w-full px-4 py-2.5 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-ink mb-1">Kata Sandi</label>
+                <input id="reg-pass" type="password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-4 py-2.5 text-xs font-medium bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand focus:bg-white">
+            </div>
+            <label class="flex items-start gap-2.5 pt-1 cursor-pointer">
+                <input id="reg-terms" type="checkbox" required class="mt-0.5 w-4 h-4 rounded accent-brand">
+                <span class="text-[11px] text-muted leading-relaxed">
+                    Saya menyetujui <button type="button" onclick="openModal('modal-terms')" class="text-brand font-bold underline">Syarat & Ketentuan</button> serta Kebijakan Privasi MTM Telang.
+                </span>
+            </label>
+            <button type="submit" class="pressable w-full py-3.5 bg-brand hover:bg-brand-dark text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                Daftar & Masuk
+            </button>
+        </form>
+
+        <div class="my-4 flex items-center gap-3">
+            <div class="h-px bg-gray-200 flex-1"></div>
+            <span class="text-[11px] font-semibold text-muted">atau masuk cepat</span>
+            <div class="h-px bg-gray-200 flex-1"></div>
+        </div>
+
+        <button type="button" onclick="handleGoogleLogin()" class="pressable w-full py-3 bg-white border border-gray-200 hover:bg-canvas text-ink text-xs font-bold rounded-2xl flex items-center justify-center gap-2.5 shadow-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            </svg>
+            Masuk dengan Google
+        </button>
+
+        <p class="text-center text-[10px] text-muted mt-6">
+            Butuh bantuan? <button type="button" onclick="openHelpWA()" class="text-brand font-bold underline">Hubungi WhatsApp Admin</button>
+        </p>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 2. ANIMASI TRANSISI RUTE MOTOR (SMOOTH)    -->
+    <!-- ========================================== -->
+    <section id="screen-splash" class="screen bg-gradient-to-b from-brand to-brand-dark text-white px-6 flex flex-col items-center justify-center">
+        <div class="w-full max-w-[340px] flex flex-col items-center">
+            <span class="px-3 py-1 bg-white/15 rounded-full text-[11px] font-bold tracking-wide mb-3">Memuat Layanan MTM Telang</span>
+            <h2 class="text-xl font-extrabold text-center">Meluncur Cepat ke Tujuanmu</h2>
+            <p class="text-xs text-red-100 mt-1 text-center">Menghubungkan peta Google Maps & radar driver aktif...</p>
+
+            <!-- Kanvas SVG Rute Halus -->
+            <div class="w-full h-56 mt-6 relative bg-white/10 backdrop-blur rounded-3xl p-4 border border-white/15 overflow-hidden">
+                <svg id="splash-svg" viewBox="0 0 300 180" class="w-full h-full">
+                    <defs>
+                        <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#FDE047"/>
+                            <stop offset="100%" stop-color="#FFFFFF"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Jalan Dasar -->
+                    <path d="M 28 140 C 80 140, 95 45, 165 60 C 215 70, 225 125, 272 45" stroke="rgba(255,255,255,0.22)" stroke-width="10" fill="none" stroke-linecap="round"/>
+                    <!-- Jejak Bercahaya -->
+                    <path id="splash-route-path" d="M 28 140 C 80 140, 95 45, 165 60 C 215 70, 225 125, 272 45" stroke="url(#routeGrad)" stroke-width="5" fill="none" stroke-linecap="round"/>
+                    <!-- Titik Awal & Akhir -->
+                    <circle cx="28" cy="140" r="6" fill="#10B981" stroke="white" stroke-width="2.5"/>
+                    <text x="16" y="162" fill="white" font-size="10" font-weight="700">Telang</text>
+                    <circle cx="272" cy="45" r="6" fill="#FDE047" stroke="white" stroke-width="2.5"/>
+                    <text x="220" y="30" fill="white" font-size="10" font-weight="700">Kampus UTM</text>
+
+                    <!-- Ikon Motor Bergerak -->
+                    <g id="splash-bike" transform="translate(28, 140)">
+                        <circle r="16" fill="white" opacity="0.95"/>
+                        <text x="-8" y="5" font-size="15">🏍️</text>
+                    </g>
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 3. BERANDA KONSUMEN                        -->
+    <!-- ========================================== -->
+    <section id="screen-home" class="screen pb-24">
+        <!-- Header Merah Organik -->
+        <header class="bg-gradient-to-br from-brand to-brand-dark text-white px-5 pt-5 pb-12 rounded-b-[2.25rem] relative">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center font-extrabold text-sm">MTM</div>
+                    <div>
+                        <p class="text-[10px] text-red-100 font-semibold">Halo, Selamat Datang</p>
+                        <h2 id="home-greeting" class="text-sm font-extrabold">Lukma Arohman</h2>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="openModal('modal-pwa')" class="pressable px-2.5 py-1.5 bg-white/15 rounded-xl text-[10px] font-bold flex items-center gap-1">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Pasang App
+                    </button>
+                    <button onclick="openHelpWA()" class="pressable w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center" title="Bantuan WA Admin">
+                        <i data-lucide="headphones" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Pengumuman Admin -->
+            <div id="home-announce-box" class="mt-4 bg-white/12 backdrop-blur border border-white/15 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5">
+                <i data-lucide="megaphone" class="w-4 h-4 text-yellow-300 flex-shrink-0"></i>
+                <p id="home-announce-text" class="text-[11px] font-medium leading-snug text-white">Diskon otomatis Rp2.000 khusus jemput di Bungurasih, Pasar Turi, Gubeng & Bandara Juanda!</p>
+            </div>
+        </header>
+
+        <!-- Quick Action Card mengambang -->
+        <div class="px-4 -mt-7 relative z-10 space-y-4">
+            <!-- Peringatan Mode Hujan -->
+            <div id="home-rain-banner" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold">
+                <i data-lucide="cloud-rain" class="w-4 h-4 text-amber-600 flex-shrink-0"></i>
+                <span>Mode Hujan Aktif: Tambahan +Rp2.000 untuk mendukung driver di jalan.</span>
+            </div>
+
+            <!-- Grid Layanan Utama -->
+            <div class="bg-white rounded-3xl p-4 shadow-soft">
+                <div class="grid grid-cols-4 gap-2.5 text-center">
+                    <button onclick="openScreen('screen-ojek')" class="pressable flex flex-col items-center gap-1.5">
+                        <div class="w-13 h-13 w-12 h-12 rounded-2xl bg-brand-soft text-brand flex items-center justify-center">
+                            <i data-lucide="bike" class="w-6 h-6"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-ink">Ojek</span>
+                    </button>
+                    <button onclick="openScreen('screen-food')" class="pressable flex flex-col items-center gap-1.5">
+                        <div class="w-12 h-12 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                            <i data-lucide="utensils" class="w-6 h-6"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-ink">Makanan</span>
+                    </button>
+                    <button onclick="openScreen('screen-courier')" class="pressable flex flex-col items-center gap-1.5">
+                        <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                            <i data-lucide="package" class="w-6 h-6"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-ink">Kurir</span>
+                    </button>
+                    <button onclick="openScreen('screen-custom-chat')" class="pressable flex flex-col items-center gap-1.5">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-ok flex items-center justify-center">
+                            <i data-lucide="message-circle" class="w-6 h-6"></i>
+                        </div>
+                        <span class="text-[11px] font-bold text-ink">Jasa Lain</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Khusus 4 Hub Diskon 2K -->
+            <div onclick="openOjekWithHub()" class="pressable bg-gradient-to-r from-ink to-gray-800 text-white rounded-3xl p-4 shadow-soft flex items-center justify-between gap-3 cursor-pointer">
+                <div class="space-y-1">
+                    <span class="inline-block px-2 py-0.5 bg-brand text-[10px] font-extrabold rounded-full">DISKON OTOMATIS Rp2.000</span>
+                    <h3 class="text-xs font-extrabold">Jemput Stasiun, Terminal & Bandara</h3>
+                    <p class="text-[10px] text-gray-300 leading-relaxed">Berlaku dari Bungurasih, Pasar Turi, Gubeng, dan Juanda menuju Telang.</p>
+                </div>
+                <div class="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center flex-shrink-0">
+                    <i data-lucide="arrow-right" class="w-5 h-5 text-red-400"></i>
+                </div>
+            </div>
+
+            <!-- Alamat Favorit Mahasiswa -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-xs font-extrabold text-ink">Tujuan Cepat Mahasiswa</h3>
+                    <button onclick="openScreen('screen-ojek')" class="text-[11px] font-bold text-brand">Lihat Peta</button>
+                </div>
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                    <button onclick="quickRouteOjek(2)" class="pressable flex-shrink-0 px-3.5 py-2.5 bg-white rounded-2xl shadow-soft border border-gray-100 text-left">
+                        <p class="text-[11px] font-extrabold text-ink">Telang → UTM</p>
+                        <p class="text-[10px] font-bold text-brand">Rp5.000</p>
+                    </button>
+                    <button onclick="quickRouteOjek(5)" class="pressable flex-shrink-0 px-3.5 py-2.5 bg-white rounded-2xl shadow-soft border border-gray-100 text-left">
+                        <p class="text-[11px] font-extrabold text-ink">Telang → Pelabuhan</p>
+                        <p class="text-[10px] font-bold text-brand">Rp15.000</p>
+                    </button>
+                    <button onclick="quickRouteOjek(7)" class="pressable flex-shrink-0 px-3.5 py-2.5 bg-white rounded-2xl shadow-soft border border-gray-100 text-left">
+                        <p class="text-[11px] font-extrabold text-ink">Telang → St. Gubeng</p>
+                        <p class="text-[10px] font-bold text-brand">Rp55.000</p>
+                    </button>
+                    <button onclick="quickRouteOjek(9)" class="pressable flex-shrink-0 px-3.5 py-2.5 bg-white rounded-2xl shadow-soft border border-gray-100 text-left">
+                        <p class="text-[11px] font-extrabold text-ink">Telang → Pasar Turi</p>
+                        <p class="text-[10px] font-bold text-brand">Rp60.000</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kartu Daftar Mitra di dalam Aplikasi -->
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                <h3 class="text-xs font-extrabold text-ink">Gabung Bersama MTM Telang</h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openScreen('screen-reg-driver')" class="pressable p-3 rounded-2xl bg-brand-soft border border-red-100 text-left">
+                        <i data-lucide="bike" class="w-5 h-5 text-brand mb-1.5"></i>
+                        <p class="text-xs font-extrabold text-ink">Daftar Driver</p>
+                        <p class="text-[10px] text-muted mt-0.5">Cukup KTM, KTP & STNK</p>
+                    </button>
+                    <button onclick="openScreen('screen-reg-warung')" class="pressable p-3 rounded-2xl bg-orange-50 border border-orange-100 text-left">
+                        <i data-lucide="store" class="w-5 h-5 text-orange-600 mb-1.5"></i>
+                        <p class="text-xs font-extrabold text-ink">Daftar Warung</p>
+                        <p class="text-[10px] text-muted mt-0.5">Masuk katalog kantin</p>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 4. MENU OJEK (GOOGLE MAPS + RADAR DRIVER)  -->
+    <!-- ========================================== -->
+    <section id="screen-ojek" class="screen bg-white pb-24">
+        <div class="relative w-full h-[270px]">
+            <div id="ojek-map" class="w-full h-full z-0"></div>
+            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between">
+                <button onclick="openScreen('screen-home')" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-ink">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <span class="px-3 py-1.5 bg-white/95 backdrop-blur rounded-full shadow-float text-[11px] font-extrabold text-ink">Peta Google Maps • Live Driver</span>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="locateUserOnMap('ojek')" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-ok" title="Gunakan Lokasi GPS Saya">
+                        <i data-lucide="crosshair" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openExternalGmaps()" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-brand" title="Buka Google Maps">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="ojek-map-hint" class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[400] bg-ink/90 text-white text-[11px] font-semibold px-3.5 py-1.5 rounded-full shadow-float whitespace-nowrap">
+                Ketuk peta untuk atur titik <span id="ojek-hint-lbl" class="text-red-300 font-bold">Tujuan</span>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-t-[2rem] -mt-5 relative z-10 px-5 pt-5 space-y-3.5">
+            <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto -mt-2 mb-1"></div>
+
+            <!-- Mode Pilihan Rute -->
+            <div class="grid grid-cols-2 bg-canvas p-1.5 rounded-2xl">
+                <button type="button" onclick="switchOjekMode('popular')" id="omode-popular" class="py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm">Daftar Rute Tarif</button>
+                <button type="button" onclick="switchOjekMode('custom')" id="omode-custom" class="py-2 text-xs font-semibold rounded-xl text-muted">Titik Bebas (2.5k/km)</button>
+            </div>
+
+            <!-- Panel Rute Tetap -->
+            <div id="panel-ojek-popular">
+                <label class="block text-[11px] font-bold text-muted mb-1">Pilih Rute (Termasuk 4 Hub Diskon 2K)</label>
+                <select id="ojek-route-select" onchange="onOjekRouteChange()" class="w-full px-3.5 py-2.5 text-xs font-bold bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand"></select>
+            </div>
+
+            <!-- Panel Titik Bebas Peta -->
+            <div id="panel-ojek-custom" class="hidden bg-canvas rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-ok flex-shrink-0"></span>
+                        <div class="truncate">
+                            <p class="text-[10px] font-bold text-muted uppercase">Titik Jemput</p>
+                            <p id="ojek-pickup-lbl" class="text-xs font-bold text-ink truncate">Telang</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="setOjekPinTarget('pickup')" id="btn-ojek-pickup" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink">Pilih Peta</button>
+                </div>
+                <div class="h-px bg-gray-200"></div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-brand flex-shrink-0"></span>
+                        <div class="truncate">
+                            <p class="text-[10px] font-bold text-muted uppercase">Titik Tujuan</p>
+                            <p id="ojek-dropoff-lbl" class="text-xs font-bold text-ink truncate">Ketuk peta untuk pilih tujuan</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="setOjekPinTarget('dropoff')" id="btn-ojek-dropoff" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-brand text-white">Pilih Peta</button>
+                </div>
+            </div>
+
+            <!-- Opsi Parkir & Pre-Order -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <select id="ojek-parking" onchange="recalculateOjekPrice()" class="px-3 py-2.5 text-xs font-semibold bg-canvas rounded-2xl focus:outline-none">
+                    <option value="0">Tunggu di Luar (Rp0)</option>
+                    <option value="2000">Parkir Dalam (+Rp2.000)</option>
+                    <option value="5000">Parkir Stasiun (+Rp5.000)</option>
+                </select>
+                <input id="ojek-schedule" type="datetime-local" class="px-3 py-2.5 text-[11px] font-semibold bg-canvas rounded-2xl focus:outline-none" title="Opsional: Pre-Order Jadwal">
+            </div>
+
+            <!-- Filter & Pilih Driver Live -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold text-ink">Pilih Driver Terdekat</h3>
+                    <div class="flex gap-1">
+                        <button type="button" onclick="setDriverFilter('all')" id="flt-all" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-ink text-white">Semua</button>
+                        <button type="button" onclick="setDriverFilter('available')" id="flt-available" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-canvas text-muted">Tersedia</button>
+                        <button type="button" onclick="setDriverFilter('female')" id="flt-female" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-canvas text-muted">Perempuan</button>
+                    </div>
+                </div>
+                <div id="ojek-driver-list" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <!-- Ringkasan Harga -->
+            <div class="bg-canvas rounded-3xl p-3.5 space-y-1">
+                <div class="flex justify-between text-xs text-muted">
+                    <span id="ojek-fare-label">Tarif Rute Tetap (1.2 km)</span>
+                    <span id="ojek-base-val" class="font-bold text-ink">Rp5.000</span>
+                </div>
+                <div id="ojek-disc-row" class="hidden flex justify-between text-xs text-ok font-bold">
+                    <span>Diskon Khusus 4 Hub</span>
+                    <span>-Rp2.000</span>
+                </div>
+                <div id="ojek-rain-row" class="hidden flex justify-between text-xs text-warn font-bold">
+                    <span>Mode Hujan</span>
+                    <span>+Rp2.000</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-gray-200 pt-1.5 mt-1">
+                    <span class="text-xs font-bold text-ink">Total Estimasi</span>
+                    <span id="ojek-total-val" class="text-base font-extrabold text-brand">Rp5.000</span>
+                </div>
+            </div>
+
+            <button onclick="startWaitingDriver()" class="pressable w-full py-3.5 bg-brand hover:bg-brand-dark text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                Pesan Driver Pilihan Sekarang
+            </button>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 5. MENU ANTAR MAKANAN (HYBRID WARUNG)      -->
+    <!-- ========================================== -->
+    <section id="screen-food" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-4 flex items-center gap-3 sticky top-0 z-20 border-b border-gray-100">
+            <button onclick="openScreen('screen-home')" class="pressable w-9 h-9 rounded-full bg-canvas flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+                <h2 class="text-sm font-extrabold text-ink">Antar Makanan & Titip Beli</h2>
+                <p class="text-[11px] text-muted">Katalog kantin Telang atau ketik pesanan manual</p>
+            </div>
+        </header>
+
+        <div class="p-4 space-y-4">
+            <!-- Katalog Warung -->
+            <div>
+                <h3 class="text-xs font-extrabold text-ink mb-2">Warung Pilihan Sekitar Telang</h3>
+                <div id="warung-catalog-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Form Titip Beli Manual -->
+            <form onsubmit="submitFoodOrder(event)" class="bg-white rounded-3xl p-4 shadow-soft space-y-3">
+                <h3 class="text-xs font-extrabold text-ink flex items-center gap-1.5">
+                    <i data-lucide="shopping-bag" class="w-4 h-4 text-brand"></i> Detail Pesanan / Titip Beli
+                </h3>
+                <input id="food-warung" required type="text" placeholder="Nama Warung / Kantin (mis: Geprek Telang)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <textarea id="food-notes" required rows="3" placeholder="Tulis pesanan lengkap (mis: 2 Nasi Ayam Geprek lv 3, Es Teh 2)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl"></textarea>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <input id="food-est" required type="number" min="0" max="75000" placeholder="Est. Harga (Maks 75rb)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                    <input id="food-dest" required type="text" value="Kost Area Telang" placeholder="Alamat Antar" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                </div>
+                <p class="text-[10px] text-muted">*Talangan driver maksimal Rp75.000. Di atas itu wajib bayar QRIS di awal. Driver wajib lampirkan foto nota.</p>
+                <button type="submit" class="pressable w-full py-3.5 bg-brand text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                    Pesan Makanan (Ongkir Rp5.000)
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 6. MENU KURIR (MAP + RUTE + TARIF OTOMATIS)-->
+    <!-- ========================================== -->
+    <section id="screen-courier" class="screen bg-white pb-24">
+        <div class="relative w-full h-[240px]">
+            <div id="courier-map" class="w-full h-full z-0"></div>
+            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between">
+                <button onclick="openScreen('screen-home')" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-ink">
+                    <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                </button>
+                <span class="px-3 py-1.5 bg-white/95 backdrop-blur rounded-full shadow-float text-[11px] font-extrabold text-ink">Kurir • Rute & Tarif Otomatis</span>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="locateUserOnMap('courier')" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-ok" title="Gunakan Lokasi GPS Saya">
+                        <i data-lucide="crosshair" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openCourierExternalGmaps()" class="pressable w-10 h-10 rounded-full bg-white shadow-float flex items-center justify-center text-brand" title="Buka Google Maps">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="courier-map-hint" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-[400] bg-ink/90 text-white text-[11px] font-semibold px-3.5 py-1.5 rounded-full shadow-float whitespace-nowrap">
+                Ketuk peta untuk atur titik <span id="courier-hint-lbl" class="text-red-300 font-bold">Tujuan Barang</span>
+            </div>
+        </div>
+
+        <form onsubmit="submitCourierOrder(event)" class="bg-white rounded-t-[2rem] -mt-5 relative z-10 px-5 pt-5 space-y-3.5">
+            <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto -mt-2 mb-1"></div>
+
+            <!-- Switcher Rute Tetap vs Titik Bebas -->
+            <div class="grid grid-cols-2 bg-canvas p-1.5 rounded-2xl">
+                <button type="button" onclick="switchCourierMode('popular')" id="cmode-popular" class="py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm">Rute Daftar Tarif</button>
+                <button type="button" onclick="switchCourierMode('custom')" id="cmode-custom" class="py-2 text-xs font-semibold rounded-xl text-muted">Titik Bebas (2.5k/km)</button>
+            </div>
+
+            <div id="panel-courier-popular">
+                <label class="block text-[11px] font-bold text-muted mb-1">Pilih Rute Pengiriman</label>
+                <select id="courier-route-select" onchange="onCourierRouteChange()" class="w-full px-3.5 py-2.5 text-xs font-bold bg-canvas border border-gray-200 rounded-2xl focus:outline-none focus:border-brand"></select>
+            </div>
+
+            <div id="panel-courier-custom" class="hidden bg-canvas rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-ok flex-shrink-0"></span>
+                        <div class="truncate">
+                            <p class="text-[10px] font-bold text-muted uppercase">Jemput Barang</p>
+                            <p id="kur-pickup-lbl" class="text-xs font-bold text-ink truncate">Telang (Area Kost)</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="setCourierPinTarget('pickup')" id="btn-kur-pickup" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink">Pilih Peta</button>
+                </div>
+                <div class="h-px bg-gray-200"></div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-brand flex-shrink-0"></span>
+                        <div class="truncate">
+                            <p class="text-[10px] font-bold text-muted uppercase">Tujuan Barang</p>
+                            <p id="kur-dropoff-lbl" class="text-xs font-bold text-ink truncate">Ketuk peta untuk pilih tujuan</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="setCourierPinTarget('dropoff')" id="btn-kur-dropoff" class="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-brand text-white">Pilih Peta</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <input id="kur-item" required type="text" placeholder="Jenis Barang (mis: Berkas)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <input id="kur-weight" required type="text" placeholder="Berat (mis: 2 kg)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+            </div>
+            <input id="kur-recv" required type="text" placeholder="Nama Penerima & No. WA" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <select id="kur-parking" onchange="recalculateCourierPrice()" class="px-3 py-2.5 text-xs font-semibold bg-canvas rounded-2xl focus:outline-none">
+                    <option value="0">Tanpa Parkir (Rp0)</option>
+                    <option value="2000">Parkir Dalam (+Rp2.000)</option>
+                    <option value="5000">Parkir Stasiun (+Rp5.000)</option>
+                </select>
+                <input id="kur-talangan" type="number" min="0" max="75000" placeholder="Talangan Rp (Opsional)" oninput="recalculateCourierPrice()" class="px-3 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+            </div>
+
+            <!-- Ringkasan Harga Kurir -->
+            <div class="bg-canvas rounded-3xl p-3.5 space-y-1">
+                <div class="flex justify-between text-xs text-muted">
+                    <span id="kur-fare-label">Tarif Rute Tetap (1.2 km)</span>
+                    <span id="kur-base-val" class="font-bold text-ink">Rp5.000</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-gray-200 pt-1.5 mt-1">
+                    <span class="text-xs font-bold text-ink">Total Ongkir Kurir</span>
+                    <span id="kur-total-val" class="text-base font-extrabold text-brand">Rp5.000</span>
+                </div>
+            </div>
+
+            <button type="submit" class="pressable w-full py-3.5 bg-brand text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">Pesan Kurir Sekarang</button>
+        </form>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 7. MENU JASA LAINNYA (CHAT DRIVER)         -->
+    <!-- ========================================== -->
+    <section id="screen-custom-chat" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-4 flex items-center gap-3 sticky top-0 z-20 border-b border-gray-100">
+            <button onclick="openScreen('screen-home')" class="pressable w-9 h-9 rounded-full bg-canvas flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+                <h2 class="text-sm font-extrabold text-ink">Jasa Lainnya (Chat Driver)</h2>
+                <p class="text-[11px] text-muted">Titip fotokopi, antri, belanja apotek, dll</p>
+            </div>
+        </header>
+        <form onsubmit="submitCustomChatOrder(event)" class="p-4 space-y-3.5">
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-3">
+                <label class="block text-xs font-extrabold text-ink">Ceritakan Kebutuhanmu</label>
+                <textarea id="custom-task" required rows="4" placeholder="Contoh: Tolong fotokopi berkas di depan gerbang UTM lalu antar ke Kost Telang Indah..." class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl"></textarea>
+                <input id="custom-loc" required type="text" value="Area Telang - UTM" placeholder="Lokasi Utama" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <button type="submit" class="pressable w-full py-3.5 bg-brand text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                    Hubungkan ke Driver Sekarang
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 8. LAYAR MENUNGGU KONFIRMASI DRIVER (1-2m) -->
+    <!-- ========================================== -->
+    <section id="screen-waiting" class="screen bg-white px-6 py-12 flex flex-col items-center justify-center text-center">
+        <div class="w-24 h-24 rounded-full bg-brand-soft flex items-center justify-center mb-5 relative">
+            <span id="wait-timer" class="text-2xl font-extrabold text-brand">90</span>
+            <span class="absolute -bottom-2 px-2.5 py-0.5 bg-ink text-white text-[10px] font-bold rounded-full">detik</span>
+        </div>
+        <h2 class="text-base font-extrabold text-ink">Menunggu Konfirmasi Driver...</h2>
+        <p id="wait-driver-name" class="text-xs text-muted mt-1">Mengirim permintaan eksklusif ke driver pilihan Anda</p>
+        <p class="text-[11px] text-muted mt-2 max-w-[290px] leading-relaxed">Pesanan akan otomatis dialihkan jika driver tidak merespons dalam batas waktu tunggu.</p>
+
+        <div class="w-full max-w-[320px] mt-8 space-y-2.5">
+            <button onclick="confirmOrderViaDriverWA()" class="pressable w-full py-3.5 bg-ok text-white text-xs font-extrabold rounded-2xl flex items-center justify-center gap-2 shadow-soft">
+                <i data-lucide="send" class="w-4 h-4"></i> Lanjut & Kirim Detail ke WA Driver
+            </button>
+            <button onclick="cancelWaiting()" class="pressable w-full py-2.5 bg-canvas text-muted text-xs font-bold rounded-2xl">
+                Pilih Driver Lain di Peta
+            </button>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 9. PELACAKAN PERJALANAN AKTIF (2 TAHAP)    -->
+    <!-- ========================================== -->
+    <section id="screen-active-trip" class="screen bg-white pb-24">
+        <div class="relative w-full h-[250px]">
+            <div id="trip-map" class="w-full h-full z-0"></div>
+            <div class="absolute top-3 left-3 right-3 z-[400] flex items-center justify-between">
+                <span id="trip-stage-badge" class="px-3.5 py-1.5 bg-ok text-white rounded-full shadow-float text-[11px] font-extrabold">Tahap 1: Driver Menuju Jemput</span>
+                <button onclick="shareTripWA()" class="pressable px-3 py-1.5 bg-white rounded-full shadow-float text-[11px] font-bold text-ink flex items-center gap-1">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5 text-brand"></i> Bagikan
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-t-[2rem] -mt-5 relative z-10 px-5 pt-5 space-y-3.5">
+            <!-- Kartu Profil Driver -->
+            <div class="flex items-center justify-between bg-canvas rounded-3xl p-3.5">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-brand text-white flex items-center justify-center font-extrabold text-sm">AR</div>
+                    <div>
+                        <h3 id="trip-drv-name" class="text-xs font-extrabold text-ink">Ahmad Rizki</h3>
+                        <p id="trip-drv-plate" class="text-[11px] text-muted">Honda Beat • M 4321 UTM</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="openModal('modal-chat')" class="pressable w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-ink" title="Chat Internal & Foto">
+                        <i data-lucide="message-square" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openDriverWA()" class="pressable w-9 h-9 rounded-xl bg-ok text-white flex items-center justify-center" title="WhatsApp Driver">
+                        <i data-lucide="phone-call" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Rincian Rute & Biaya -->
+            <div class="bg-canvas rounded-3xl p-3.5 space-y-2 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-ok"></span>
+                    <span id="trip-pickup-txt" class="font-bold text-ink">Telang</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-brand"></span>
+                    <span id="trip-dropoff-txt" class="font-bold text-ink">Kampus UTM</span>
+                </div>
+                <div class="flex justify-between items-center border-t border-gray-200 pt-2">
+                    <span class="text-muted font-semibold">Total Tagihan</span>
+                    <span id="trip-fare-txt" class="text-sm font-extrabold text-brand">Rp5.000</span>
+                </div>
+            </div>
+
+            <!-- Kontrol Perjalanan Konsumen -->
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="openExternalGmaps()" class="pressable py-3 bg-ink text-white text-xs font-bold rounded-2xl flex items-center justify-center gap-1.5">
+                    <i data-lucide="navigation" class="w-3.5 h-3.5"></i> Buka Maps
+                </button>
+                <button onclick="triggerArrivalModal()" class="pressable py-3 bg-brand text-white text-xs font-bold rounded-2xl shadow-brand-glow">
+                    Konfirmasi Sampai & Bayar
+                </button>
+            </div>
+
+            <div class="flex justify-between items-center pt-1">
+                <button onclick="openModal('modal-cancel')" class="text-[11px] font-bold text-muted underline">Batalkan Pesanan</button>
+                <button onclick="openHelpWA()" class="text-[11px] font-bold text-brand flex items-center gap-1">
+                    <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> Bantuan / Darurat WA
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 10. RIWAYAT PESANAN KONSUMEN               -->
+    <!-- ========================================== -->
+    <section id="screen-orders" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-4 border-b border-gray-100 sticky top-0 z-20">
+            <h2 class="text-sm font-extrabold text-ink">Riwayat Pesanan Saya</h2>
+            <p class="text-[11px] text-muted">Ketuk Pesan Ulang untuk mengulang rute cepat</p>
+        </header>
+        <div id="orders-list" class="p-4 space-y-3"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 11. PROFIL KONSUMEN (OPSI A: DUAL MODE)    -->
+    <!-- ========================================== -->
+    <section id="screen-profile" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-5 border-b border-gray-100 flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-brand text-white flex items-center justify-center font-extrabold text-lg">LA</div>
+            <div class="min-w-0 flex-1">
+                <h2 id="prof-name" class="text-sm font-extrabold text-ink truncate">Lukma Arohman</h2>
+                <p id="prof-email" class="text-xs text-muted truncate">mahasiswa@utm.ac.id</p>
+                <span class="inline-block mt-1 px-2 py-0.5 bg-brand-soft text-brand text-[10px] font-bold rounded-full">Kode Referral: MTM2026</span>
+            </div>
+        </header>
+
+        <div class="p-4 space-y-3.5">
+            <!-- OPSI A: SATU AKUN, DUA MODE -->
+            <div id="dual-mode-card" class="hidden bg-gradient-to-r from-ink to-gray-800 text-white rounded-3xl p-4 shadow-float space-y-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-brand flex items-center justify-center">
+                        <i data-lucide="bike" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Driver Terverifikasi</span>
+                        <h3 class="text-sm font-extrabold">Satu Akun, Dua Mode</h3>
+                    </div>
+                </div>
+                <p class="text-[11px] text-gray-300 leading-relaxed">Akun Anda telah aktif sebagai Mitra Driver. Beralih kapan saja untuk mulai menerima orderan.</p>
+                <button onclick="switchToDriverMode()" class="pressable w-full py-3 bg-brand hover:bg-brand-light text-white text-xs font-extrabold rounded-2xl flex items-center justify-center gap-2">
+                    <i data-lucide="repeat" class="w-4 h-4"></i> Beralih ke Dasbor Driver
+                </button>
+            </div>
+
+            <!-- Menu Daftar Mitra -->
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                <p class="text-[11px] font-bold text-muted uppercase">Kemitraan</p>
+                <button onclick="openScreen('screen-reg-driver')" class="w-full flex items-center justify-between py-2 text-xs font-bold text-ink">
+                    <span class="flex items-center gap-2.5"><i data-lucide="bike" class="w-4 h-4 text-brand"></i> Daftar Mitra Driver (Tanpa SIM)</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-muted"></i>
+                </button>
+                <div class="h-px bg-gray-100"></div>
+                <button onclick="openScreen('screen-reg-warung')" class="w-full flex items-center justify-between py-2 text-xs font-bold text-ink">
+                    <span class="flex items-center gap-2.5"><i data-lucide="store" class="w-4 h-4 text-orange-500"></i> Daftar Mitra Warung / Kantin</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-muted"></i>
+                </button>
+            </div>
+
+            <!-- Menu Pengaturan -->
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                <p class="text-[11px] font-bold text-muted uppercase">Akun & Bantuan</p>
+                <button onclick="openHelpWA()" class="w-full flex items-center justify-between py-2 text-xs font-bold text-ink">
+                    <span class="flex items-center gap-2.5"><i data-lucide="headphones" class="w-4 h-4 text-ok"></i> Pusat Bantuan WA Admin</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-muted"></i>
+                </button>
+                <div class="h-px bg-gray-100"></div>
+                <button onclick="openModal('modal-terms')" class="w-full flex items-center justify-between py-2 text-xs font-bold text-ink">
+                    <span class="flex items-center gap-2.5"><i data-lucide="file-text" class="w-4 h-4 text-muted"></i> Syarat, Ketentuan & Privasi</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-muted"></i>
+                </button>
+                <div class="h-px bg-gray-100"></div>
+                <button onclick="logout()" class="w-full flex items-center justify-between py-2 text-xs font-extrabold text-brand">
+                    <span class="flex items-center gap-2.5"><i data-lucide="log-out" class="w-4 h-4"></i> Keluar Akun</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 12. FORM DAFTAR MITRA DRIVER (TANPA SIM)   -->
+    <!-- ========================================== -->
+    <section id="screen-reg-driver" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-4 flex items-center gap-3 sticky top-0 z-20 border-b border-gray-100">
+            <button onclick="openScreen('screen-profile')" class="pressable w-9 h-9 rounded-full bg-canvas flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <div>
+                <h2 class="text-sm font-extrabold text-ink">Daftar Mitra Driver MTM</h2>
+                <p class="text-[11px] text-muted">Cukup Selfie, KTM, KTP & STNK (Tanpa SIM)</p>
+            </div>
+        </header>
+        <form onsubmit="handleDriverRegister(event)" class="p-4 space-y-3">
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-3">
+                <input id="reg-d-name" required type="text" placeholder="Nama Lengkap Sesuai KTP/KTM" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <input id="reg-d-nim" required type="tel" placeholder="Nomor WhatsApp Aktif (08xx)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <input id="reg-d-plate" required type="text" placeholder="Motor & Plat (mis: Beat • M 1234 AB)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+
+                <div class="space-y-2 pt-1 text-[11px]">
+                    <p class="font-bold text-ink">Unggah Dokumen Wajib (Verifikasi Manual Admin):</p>
+                    <label class="block p-2.5 bg-canvas rounded-xl border border-dashed border-gray-300">
+                        <span class="font-bold text-ink block mb-1">1. Foto Wajah (Selfie)</span>
+                        <input type="file" accept="image/*" required class="text-[10px] w-full">
+                    </label>
+                    <label class="block p-2.5 bg-canvas rounded-xl border border-dashed border-gray-300">
+                        <span class="font-bold text-ink block mb-1">2. Scan / Foto KTM</span>
+                        <input type="file" accept="image/*" required class="text-[10px] w-full">
+                    </label>
+                    <label class="block p-2.5 bg-canvas rounded-xl border border-dashed border-gray-300">
+                        <span class="font-bold text-ink block mb-1">3. Scan / Foto KTP</span>
+                        <input type="file" accept="image/*" required class="text-[10px] w-full">
+                    </label>
+                    <label class="block p-2.5 bg-canvas rounded-xl border border-dashed border-gray-300">
+                        <span class="font-bold text-ink block mb-1">4. Scan / Foto STNK Kendaraan</span>
+                        <input type="file" accept="image/*" required class="text-[10px] w-full">
+                    </label>
+                </div>
+
+                <p class="text-[10px] text-muted leading-relaxed">
+                    *Iuran operasional driver sebesar <strong>Rp20.000/bulan</strong>. Jika belum dibayar melewati jatuh tempo, akun otomatis terkunci sementara.
+                </p>
+                <button type="submit" class="pressable w-full py-3.5 bg-brand text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                    Kirim Pendaftaran Driver
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 13. FORM DAFTAR MITRA WARUNG               -->
+    <!-- ========================================== -->
+    <section id="screen-reg-warung" class="screen bg-canvas pb-24">
+        <header class="bg-white px-5 py-4 flex items-center gap-3 sticky top-0 z-20 border-b border-gray-100">
+            <button onclick="openScreen('screen-profile')" class="pressable w-9 h-9 rounded-full bg-canvas flex items-center justify-center">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <h2 class="text-sm font-extrabold text-ink">Daftar Mitra Warung / Kantin</h2>
+        </header>
+        <form onsubmit="handleWarungRegister(event)" class="p-4">
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-3">
+                <input id="reg-w-name" required type="text" placeholder="Nama Warung / Kantin" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <input id="reg-w-loc" required type="text" placeholder="Lokasi (mis: Gang Telang Indah)" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <input id="reg-w-menu" required type="text" placeholder="Menu Andalan & Kisaran Harga" class="w-full px-3.5 py-2.5 text-xs bg-canvas border border-gray-200 rounded-2xl">
+                <button type="submit" class="pressable w-full py-3.5 bg-brand text-white text-xs font-extrabold rounded-2xl shadow-brand-glow">
+                    Ajukan Katalog Warung
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 14. LAYAR MENUNGGU VERIFIKASI ADMIN        -->
+    <!-- ========================================== -->
+    <section id="screen-pending-driver" class="screen bg-white px-6 py-16 flex flex-col items-center justify-center text-center">
+        <div class="w-16 h-16 rounded-3xl bg-amber-50 text-warn flex items-center justify-center mb-4">
+            <i data-lucide="clock" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-base font-extrabold text-ink">Pendaftaran Sedang Diverifikasi</h2>
+        <p id="pending-desc" class="text-xs text-muted mt-2 max-w-[300px] leading-relaxed">
+            Admin MTM Telang sedang memeriksa dokumen Anda (1x24 jam). Jika disetujui, tombol Dual Mode akan otomatis aktif di halaman Profil.
+        </p>
+        <button onclick="openScreen('screen-home')" class="pressable mt-6 px-6 py-3 bg-brand text-white text-xs font-extrabold rounded-2xl">
+            Kembali ke Beranda
+        </button>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 15. DASBOR DRIVER                          -->
+    <!-- ========================================== -->
+    <section id="screen-driver" class="screen bg-canvas pb-10">
+        <header class="bg-ink text-white px-5 pt-5 pb-6 rounded-b-[2rem]">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <p class="text-[10px] text-red-400 font-bold uppercase tracking-wider">Mitra Driver MTM Telang</p>
+                    <h2 id="drv-dash-name" class="text-base font-extrabold">Ahmad Rizki</h2>
+                    <p id="drv-dash-plate" class="text-[11px] text-gray-400">Honda Beat • M 4321 UTM</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="switchToConsumerMode()" class="pressable px-3 py-1.5 bg-brand text-white rounded-full text-[11px] font-bold flex items-center gap-1">
+                        <i data-lucide="user" class="w-3 h-3"></i> Mode Konsumen
+                    </button>
+                    <button onclick="logout()" class="px-3 py-1.5 bg-white/10 rounded-full text-[11px] font-semibold">Keluar</button>
+                </div>
+            </div>
+
+            <!-- Toggle ON/OFF Manual -->
+            <div class="bg-white/10 rounded-2xl p-3.5 flex items-center justify-between">
+                <div>
+                    <p id="drv-status-txt" class="text-xs font-extrabold text-gray-300">Status: OFFLINE (Istirahat)</p>
+                    <p class="text-[10px] text-gray-400">Aktifkan untuk tampil di radar peta konsumen</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input id="drv-online-cb" type="checkbox" class="sr-only toggle-cb" onchange="toggleDriverOnline()">
+                    <div class="toggle-bg w-11 h-6 bg-gray-600 rounded-full p-0.5 transition">
+                        <div class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></div>
+                    </div>
+                </label>
+            </div>
+        </header>
+
+        <div class="p-4 space-y-3.5">
+            <!-- Peringatan Suspend jika belum bayar Rp20.000 -->
+            <div id="drv-suspend-alert" class="hidden bg-brand-soft border border-red-200 rounded-3xl p-4 space-y-2">
+                <p class="text-xs font-extrabold text-brand flex items-center gap-1.5">
+                    <i data-lucide="lock" class="w-4 h-4"></i> Akun Terkunci (Auto-Suspend)
+                </p>
+                <p class="text-[11px] text-ink leading-relaxed">Iuran bulanan Rp20.000 belum dilunasi. Anda tidak dapat mengambil orderan hingga melapor ke Admin.</p>
+                <button onclick="sendMonthlyReportWA()" class="pressable w-full py-2.5 bg-ok text-white text-xs font-bold rounded-xl">
+                    Kirim Laporan & Bukti Bayar ke WA Admin
+                </button>
+            </div>
+
+            <!-- Ringkasan Pendapatan & Poin -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div class="bg-white rounded-3xl p-3.5 shadow-soft">
+                    <p class="text-[10px] font-bold text-muted uppercase">Pendapatan Hari Ini</p>
+                    <p id="drv-income-val" class="text-base font-extrabold text-ink mt-0.5">Rp85.000</p>
+                    <p class="text-[10px] text-ok font-semibold">8 Order Selesai</p>
+                </div>
+                <div class="bg-white rounded-3xl p-3.5 shadow-soft">
+                    <p class="text-[10px] font-bold text-muted uppercase">Poin Reward</p>
+                    <p id="drv-points-val" class="text-base font-extrabold text-brand mt-0.5">145 Poin</p>
+                    <button onclick="openModal('modal-reward')" class="text-[10px] text-brand font-bold underline">Tukar Reward →</button>
+                </div>
+            </div>
+
+            <!-- Kartu Iuran Bulanan Rp20.000 -->
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-extrabold text-ink">Iuran Bulanan Mitra (Rp20.000)</p>
+                        <p id="drv-fee-status" class="text-[11px] font-bold text-ok">Status: LUNAS (Aktif s/d Akhir Bulan)</p>
+                    </div>
+                    <span class="px-2.5 py-1 bg-canvas rounded-xl text-[10px] font-bold text-muted">Jatuh Tempo: Tgl 1</span>
+                </div>
+                <button onclick="sendMonthlyReportWA()" class="pressable w-full py-2.5 bg-ok text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Laporan Bulanan ke WA Admin (+62 857-0484-3430)
+                </button>
+            </div>
+
+            <!-- Bursa Orderan (Driver Bebas Memilih) -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-xs font-extrabold text-ink">Bursa Orderan Masuk</h3>
+                    <button onclick="playOrderBeep()" class="text-[10px] font-bold text-brand">Tes Suara Dering</button>
+                </div>
+                <div id="drv-bursa-list" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 16. PANEL ADMIN (5 TAB LENGKAP)            -->
+    <!-- ========================================== -->
+    <section id="screen-admin" class="screen bg-canvas pb-12">
+        <header class="bg-ink text-white px-5 pt-5 pb-4 sticky top-0 z-30">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <p class="text-[10px] text-red-400 font-bold uppercase">Panel Pusat</p>
+                    <h2 class="text-sm font-extrabold">Admin MTM Telang</h2>
+                </div>
+                <button onclick="logout()" class="px-3 py-1.5 bg-white/10 rounded-full text-[11px] font-bold">Keluar</button>
+            </div>
+            <!-- 5 Tab Admin -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="switchAdminTab(1)" id="atab-1" class="atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-brand text-white">1. Kontrol</button>
+                <button onclick="switchAdminTab(2)" id="atab-2" class="atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-gray-300">2. Verifikasi</button>
+                <button onclick="switchAdminTab(3)" id="atab-3" class="atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-gray-300">3. Iuran & Sheet</button>
+                <button onclick="switchAdminTab(4)" id="atab-4" class="atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-gray-300">4. Warung</button>
+                <button onclick="switchAdminTab(5)" id="atab-5" class="atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-gray-300">5. Pengguna</button>
+            </div>
+        </header>
+
+        <div class="p-4">
+            <!-- TAB 1: KONTROL OPERASIONAL & GOOGLE MAPS API -->
+            <div id="apanel-1" class="apanel space-y-3.5">
+                <div class="grid grid-cols-2 gap-2.5" id="admin-stats-grid"></div>
+
+                <div class="bg-white rounded-3xl p-4 shadow-soft space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-bold text-ink">Mode Hujan (+Rp2.000)</p>
+                            <p class="text-[11px] text-muted">Tambah biaya otomatis saat hujan</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input id="adm-rain-cb" type="checkbox" class="sr-only toggle-cb" onchange="toggleRainMode()">
+                            <div class="toggle-bg w-11 h-6 bg-gray-300 rounded-full p-0.5"><div class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></div></div>
+                        </label>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-gray-100 pt-3">
+                        <div>
+                            <p class="text-xs font-bold text-ink">Mode Maintenance</p>
+                            <p class="text-[11px] text-muted">Kunci akses konsumen sementara</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input id="adm-maint-cb" type="checkbox" class="sr-only toggle-cb" onchange="toggleMaintenanceMode()">
+                            <div class="toggle-bg w-11 h-6 bg-gray-300 rounded-full p-0.5"><div class="toggle-dot w-5 h-5 bg-white rounded-full transition-transform"></div></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Integrasi Google Maps API Key Resmi -->
+                <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold text-ink flex items-center gap-1.5"><i data-lucide="map" class="w-4 h-4 text-brand"></i> Integrasi Google Maps API</h3>
+                        <span id="gmaps-api-status" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-ok">Google Tiles Aktif</span>
+                    </div>
+                    <p class="text-[11px] text-muted">Masukkan API Key Google Maps resmi untuk Directions & Places. Jika kosong, otomatis memakai Google Maps Road Tiles + OSRM.</p>
+                    <input id="adm-gmaps-key" type="text" placeholder="AIzaSy... (Opsional)" class="w-full px-3 py-2 text-xs bg-canvas rounded-xl border border-gray-200">
+                    <button onclick="saveGmapsApiKey()" class="pressable w-full py-2.5 bg-ink text-white text-xs font-bold rounded-xl">Simpan API Key Google Maps</button>
+                </div>
+            </div>
+
+            <!-- TAB 2: VERIFIKASI DRIVER & WARUNG -->
+            <div id="apanel-2" class="apanel hidden space-y-3">
+                <h3 class="text-xs font-extrabold text-ink">Antrean Verifikasi Driver (Tanpa SIM)</h3>
+                <div id="admin-verify-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- TAB 3: IURAN & GOOGLE SPREADSHEET -->
+            <div id="apanel-3" class="apanel hidden space-y-3.5">
+                <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2.5">
+                    <h3 class="text-xs font-extrabold text-ink">Sinkronisasi Google Spreadsheet</h3>
+                    <input id="adm-sheet-webhook" type="url" placeholder="URL Web App Google Apps Script (https://script.google.com/...)" class="w-full px-3 py-2 text-xs bg-canvas rounded-xl border border-gray-200">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="syncToGoogleSheet()" class="pressable py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Kirim ke Sheet</button>
+                        <button onclick="exportDriversCSV()" class="pressable py-2.5 bg-ink text-white text-xs font-bold rounded-xl">Ekspor CSV</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <a href="https://docs.google.com/spreadsheets/d/1hEBu6yFfro0SZpDgWNII5uNxgwyhq9PNRXfUBT_kJ-o/edit" target="_blank" class="pressable py-2 bg-ok text-white text-[11px] font-bold rounded-xl text-center">Buka Google Sheet</a>
+                        <button onclick="openModal('modal-appscript')" class="pressable py-2 bg-canvas text-ink text-[11px] font-bold rounded-xl border border-gray-200">Salin Apps Script</button>
+                    </div>
+                </div>
+                <div id="admin-fee-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- TAB 4: KELOLA WARUNG -->
+            <div id="apanel-4" class="apanel hidden space-y-2.5">
+                <div id="admin-warung-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- TAB 5: BLACKLIST PENGGUNA -->
+            <div id="apanel-5" class="apanel hidden space-y-2.5">
+                <div id="admin-users-list" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 17. HALAMAN MAINTENANCE                    -->
+    <!-- ========================================== -->
+    <section id="screen-maintenance" class="screen bg-white px-6 py-20 flex flex-col items-center justify-center text-center">
+        <div class="w-16 h-16 rounded-3xl bg-brand-soft text-brand flex items-center justify-center mb-4">
+            <i data-lucide="wrench" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-base font-extrabold text-ink">Sedang Dalam Pemeliharaan</h2>
+        <p class="text-xs text-muted mt-2 max-w-[280px]">MTM Telang sedang diperbarui agar layanan makin cepat. Silakan kembali beberapa saat lagi.</p>
+        <button onclick="logout()" class="pressable mt-6 px-5 py-2.5 bg-ink text-white text-xs font-bold rounded-xl">Kembali ke Login</button>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- NAVIGASI BAWAH KONSUMEN                    -->
+    <!-- ========================================== -->
+    <nav id="consumer-nav" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/95 backdrop-blur border-t border-gray-200/80 px-6 py-2.5 justify-between items-center z-50">
+        <button onclick="openScreen('screen-home')" id="nav-home" class="nav-btn flex flex-col items-center gap-0.5 text-brand">
+            <i data-lucide="home" class="w-5 h-5"></i>
+            <span class="text-[10px] font-bold">Beranda</span>
+        </button>
+        <button onclick="openScreen('screen-ojek')" id="nav-ojek" class="nav-btn flex flex-col items-center gap-0.5 text-muted">
+            <i data-lucide="map-pin" class="w-5 h-5"></i>
+            <span class="text-[10px] font-bold">Peta</span>
+        </button>
+        <button onclick="openScreen('screen-orders')" id="nav-orders" class="nav-btn flex flex-col items-center gap-0.5 text-muted">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+            <span class="text-[10px] font-bold">Pesanan</span>
+        </button>
+        <button onclick="openScreen('screen-profile')" id="nav-profile" class="nav-btn flex flex-col items-center gap-0.5 text-muted">
+            <i data-lucide="user" class="w-5 h-5"></i>
+            <span class="text-[10px] font-bold">Profil</span>
+        </button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- MODALS (CHAT, SAMPAI TUJUAN, S&K, REWARD)  -->
+    <!-- ========================================== -->
+
+    <!-- Modal Chat Internal + Foto -->
+    <div id="modal-chat" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-end justify-center">
+        <div class="w-full max-w-[430px] bg-white rounded-t-[2rem] p-4 max-h-[80vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <h3 class="text-xs font-extrabold text-ink">Chat Driver (Bisa Kirim Foto)</h3>
+                <button onclick="closeModal('modal-chat')" class="w-8 h-8 rounded-full bg-canvas flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 overflow-y-auto py-3 space-y-2 text-xs min-h-[180px]">
+                <div class="bg-canvas px-3 py-2 rounded-2xl max-w-[80%] text-ink">Halo kak, saya sudah menuju titik jemput ya.</div>
+            </div>
+            <form onsubmit="sendChatMessage(event)" class="flex items-center gap-2 pt-2 border-t border-gray-100">
+                <label class="w-9 h-9 rounded-xl bg-canvas flex items-center justify-center cursor-pointer text-muted">
+                    <i data-lucide="camera" class="w-4 h-4"></i>
+                    <input type="file" accept="image/*" class="hidden" onchange="sendChatPhoto(event)">
+                </label>
+                <input id="chat-input" type="text" placeholder="Ketik pesan..." class="flex-1 px-3 py-2 text-xs bg-canvas rounded-xl focus:outline-none">
+                <button type="submit" class="px-3.5 py-2 bg-brand text-white text-xs font-bold rounded-xl">Kirim</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Deteksi Sampai Tujuan + Pembayaran + Ulasan Opsional -->
+    <div id="modal-arrival" class="hidden fixed inset-0 z-[9000] bg-black/60 flex items-end justify-center">
+        <div class="w-full max-w-[430px] bg-white rounded-t-[2rem] p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
+            <div class="text-center">
+                <span class="inline-block px-3 py-1 bg-emerald-100 text-ok text-[11px] font-extrabold rounded-full">Sudah Sampai Tujuan!</span>
+                <h3 class="text-base font-extrabold text-ink mt-1.5">Struk & Pembayaran</h3>
+            </div>
+
+            <div class="bg-canvas rounded-2xl p-3.5 space-y-1 text-xs">
+                <div class="flex justify-between"><span class="text-muted">Tarif Perjalanan</span><span id="arr-base" class="font-bold">Rp5.000</span></div>
+                <div class="flex justify-between"><span class="text-muted">Biaya Parkir</span><span id="arr-park" class="font-bold">Rp0</span></div>
+                <div class="flex justify-between border-t border-gray-200 pt-1.5 mt-1 text-sm font-extrabold text-brand">
+                    <span>Total Bayar</span><span id="arr-total">Rp5.000</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="selectPayMethod('Cash')" id="pay-cash" class="py-2.5 rounded-xl text-xs font-bold border-2 border-brand bg-brand-soft text-brand">Tunai (Cash)</button>
+                <button type="button" onclick="selectPayMethod('QRIS')" id="pay-qris" class="py-2.5 rounded-xl text-xs font-bold border border-gray-200 bg-canvas text-ink">Virtual QRIS</button>
+            </div>
+
+            <div id="qris-box" class="hidden bg-canvas rounded-2xl p-3 text-center space-y-1">
+                <p class="text-[11px] font-bold text-ink">Scan QRIS MTM Telang</p>
+                <div class="w-28 h-28 mx-auto bg-white border border-gray-300 rounded-xl flex items-center justify-center text-[10px] font-bold text-muted">[ QRIS MTM ]</div>
+            </div>
+
+            <div class="text-center space-y-1.5 pt-1">
+                <p class="text-[11px] font-bold text-muted">Beri Bintang Driver (Opsional / Tidak Wajib)</p>
+                <div class="flex justify-center gap-2 text-2xl" id="star-row">
+                    <button type="button" onclick="setStar(1)" class="star-btn text-gray-300">★</button>
+                    <button type="button" onclick="setStar(2)" class="star-btn text-gray-300">★</button>
+                    <button type="button" onclick="setStar(3)" class="star-btn text-gray-300">★</button>
+                    <button type="button" onclick="setStar(4)" class="star-btn text-gray-300">★</button>
+                    <button type="button" onclick="setStar(5)" class="star-btn text-gray-300">★</button>
+                </div>
+                <input id="arr-review" type="text" placeholder="Tulis ulasan singkat (opsional)" class="w-full px-3 py-2 text-xs bg-canvas rounded-xl border border-gray-200">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="finishOrder(true)" class="pressable py-3 bg-canvas text-muted text-xs font-bold rounded-2xl">Lewati Rating</button>
+                <button onclick="finishOrder(false)" class="pressable py-3 bg-brand text-white text-xs font-extrabold rounded-2xl">Selesai & Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Batal Pesanan -->
+    <div id="modal-cancel" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[360px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink">Batalkan Pesanan?</h3>
+            <select id="cancel-reason" class="w-full px-3 py-2.5 text-xs bg-canvas rounded-xl border border-gray-200">
+                <option>Salah titik jemput / tujuan</option>
+                <option>Driver terlalu jauh</option>
+                <option>Berubah pikiran</option>
+            </select>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeModal('modal-cancel')" class="py-2.5 bg-canvas text-xs font-bold rounded-xl">Kembali</button>
+                <button onclick="confirmCancelOrder()" class="py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Ya, Batalkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal S&K & Privasi -->
+    <div id="modal-terms" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[380px] bg-white rounded-3xl p-5 space-y-3 max-h-[80vh] overflow-y-auto">
+            <h3 class="text-sm font-extrabold text-ink">Syarat, Ketentuan & Privasi</h3>
+            <p class="text-xs text-muted leading-relaxed">
+                1. Data KTP, KTM, STNK, dan lokasi GPS hanya digunakan untuk verifikasi keamanan operasional MTM Telang dan tidak dibagikan ke pihak ketiga.<br>
+                2. Tidak ada biaya tol Suramadu. Biaya parkir dalam stasiun/gedung dibayarkan terpisah sesuai karcis.<br>
+                3. Iuran mitra driver Rp20.000/bulan wajib dilaporkan ke WA Admin (+62 857-0484-3430).<br>
+                4. Akun konsumen yang melakukan order fiktif berulang kali akan diblokir permanen oleh Admin.
+            </p>
+            <button onclick="closeModal('modal-terms')" class="w-full py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Mengerti</button>
+        </div>
+    </div>
+
+    <!-- Modal Reward Poin Driver -->
+    <div id="modal-reward" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[370px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink">Tukar Poin Reward Driver</h3>
+            <div class="space-y-2 text-xs">
+                <div class="p-3 bg-canvas rounded-2xl flex items-center justify-between">
+                    <div><p class="font-bold text-ink">Bebas Iuran 1 Bulan</p><p class="text-[10px] text-muted">100 Poin</p></div>
+                    <button onclick="redeemPoints(100, 'Bebas Iuran 1 Bulan')" class="px-3 py-1.5 bg-brand text-white font-bold rounded-xl text-[11px]">Tukar</button>
+                </div>
+                <div class="p-3 bg-canvas rounded-2xl flex items-center justify-between">
+                    <div><p class="font-bold text-ink">Voucher BBM Rp25.000</p><p class="text-[10px] text-muted">150 Poin</p></div>
+                    <button onclick="redeemPoints(150, 'Voucher BBM Rp25.000')" class="px-3 py-1.5 bg-brand text-white font-bold rounded-xl text-[11px]">Tukar</button>
+                </div>
+            </div>
+            <button onclick="closeModal('modal-reward')" class="w-full py-2.5 bg-canvas text-ink text-xs font-bold rounded-xl">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Modal PWA Install -->
+    <div id="modal-pwa" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[360px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink">Pasang MTM Telang di Layar HP</h3>
+            <p class="text-xs text-muted leading-relaxed">
+                <strong>Android (Chrome):</strong> Ketuk ikon titik tiga (⋮) di pojok kanan atas browser lalu pilih <em>"Tambahkan ke Layar Utama"</em>.<br>
+                <strong>iPhone (Safari):</strong> Ketuk tombol Bagikan (↑) lalu pilih <em>"Add to Home Screen"</em>.
+            </p>
+            <button onclick="closeModal('modal-pwa')" class="w-full py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Tutup</button>
+        </div>
+    </div>
+
+    <!-- Modal Lupa Password -->
+    <div id="modal-forgot" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[350px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink">Reset Kata Sandi</h3>
+            <p class="text-xs text-muted">Hubungi Admin MTM Telang via WhatsApp untuk bantuan reset akun secara cepat.</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeModal('modal-forgot')" class="py-2.5 bg-canvas text-xs font-bold rounded-xl">Batal</button>
+                <button onclick="openHelpWA()" class="py-2.5 bg-ok text-white text-xs font-bold rounded-xl">Chat WA Admin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Salin Kode Google Apps Script -->
+    <div id="modal-appscript" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[390px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink">Kode Google Apps Script (Sheet)</h3>
+            <textarea id="appscript-code" readonly rows="7" class="w-full p-2.5 text-[10px] font-mono bg-canvas rounded-xl border border-gray-200">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheets()[0];
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([new Date(), data.name, data.plate, data.paid ? 'LUNAS' : 'BELUM', data.points]);
+  return ContentService.createTextOutput('OK');
+}</textarea>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="copyAppScript()" class="py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Salin Kode</button>
+                <button onclick="closeModal('modal-appscript')" class="py-2.5 bg-canvas text-xs font-bold rounded-xl">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Panduan Aktifkan GPS -->
+    <div id="modal-gps-help" class="hidden fixed inset-0 z-[9000] bg-black/50 flex items-center justify-center p-4">
+        <div class="w-full max-w-[360px] bg-white rounded-3xl p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-ink flex items-center gap-2"><i data-lucide="map-pin-off" class="w-4 h-4 text-brand"></i> Izin GPS Belum Aktif</h3>
+            <p class="text-xs text-muted leading-relaxed">
+                Browser memblokir akses lokasi GPS Anda. Untuk mengaktifkan:<br>
+                1. Ketuk ikon <strong>gembok / pengaturan</strong> di bilah alamat browser.<br>
+                2. Pilih <strong>Izin / Permissions → Lokasi (Location) → Izinkan</strong>.<br>
+                3. Muat ulang halaman lalu ketuk ikon titik lokasi kembali.
+            </p>
+            <button onclick="closeModal('modal-gps-help')" class="w-full py-2.5 bg-brand text-white text-xs font-bold rounded-xl">Mengerti</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ============================================================
+       KONSTANTA, PENYIMPANAN LOKAL & STATE UTAMA MTM TELANG
+       ============================================================ */
+    const ADMIN_WA = '6285704843430';
+    const ADMIN_EMAIL = 'admin@mtmtelang.id';
+    const UTM_CENTER = [-7.12775, 112.72318];
+    const DISCOUNT_HUBS = ['Terminal Bungurasih', 'Stasiun Pasar Turi', 'Stasiun Gubeng', 'Bandara Juanda'];
+    const GOOGLE_ROAD_TILES = 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}';
+    const STORAGE_KEY = 'mtm_telang_prod_v1';
+
+    let rainMode = false;
+    let maintenanceMode = false;
+    let driverFilter = 'all';
+    let ojekMode = 'popular';
+    let activePinTarget = 'dropoff';
+    let courierMode = 'popular';
+    let courierPinTarget = 'dropoff';
+    let selectedDriverId = 1;
+    let driverOnline = false;
+    let driverSuspended = false;
+    let currentUser = null;
+    let gpsWatchId = null;
+
+    // Koordinat Presisi Google Maps (Telang - UTM - Kamal - Bangkalan - Surabaya)
+    const fixedRoutes = [
+        { id: 1, pickup: 'Pertigaan Telang', dropoff: 'Kampus UTM', fare: 5000, p: [-7.13182, 112.72245], d: [-7.12775, 112.72318] },
+        { id: 2, pickup: 'Telang', dropoff: 'Kampus UTM', fare: 5000, p: [-7.12965, 112.72630], d: [-7.12775, 112.72318] },
+        { id: 3, pickup: 'Graha Kamal', dropoff: 'Kampus UTM', fare: 8000, p: [-7.13640, 112.72385], d: [-7.12775, 112.72318] },
+        { id: 4, pickup: 'Telang Asri', dropoff: 'Kampus UTM', fare: 8000, p: [-7.13290, 112.73080], d: [-7.12775, 112.72318] },
+        { id: 5, pickup: 'Telang', dropoff: 'Pelabuhan Kamal', fare: 15000, p: [-7.12965, 112.72630], d: [-7.16955, 112.72395] },
+        { id: 6, pickup: 'Kampus UTM', dropoff: 'Bangkalan', fare: 25000, p: [-7.12775, 112.72318], d: [-7.04552, 112.73514] },
+        { id: 7, pickup: 'Telang', dropoff: 'Stasiun Gubeng', fare: 55000, p: [-7.12965, 112.72630], d: [-7.26541, 112.75201] },
+        { id: 8, pickup: 'Telang', dropoff: 'Stasiun Semut', fare: 55000, p: [-7.12965, 112.72630], d: [-7.24355, 112.74220] },
+        { id: 9, pickup: 'Telang', dropoff: 'Stasiun Pasar Turi', fare: 60000, p: [-7.12965, 112.72630], d: [-7.24841, 112.73131] },
+        { id: 10, pickup: 'Telang', dropoff: 'Alang-Alang', fare: 25000, p: [-7.12965, 112.72630], d: [-7.11850, 112.78520] },
+        { id: 11, pickup: 'Telang', dropoff: 'Tangkel', fare: 40000, p: [-7.12965, 112.72630], d: [-7.13980, 112.79650] },
+    let pendingDrivers = [];
+    let pendingWarungs = [];
+    let usersList = [
+        { id: 1, name: 'Admin MTM Telang', email: ADMIN_EMAIL, wa: '085704843430', pass: 'adminmtm2026', blocked: false, isDriverApproved: false }
+    ];
+
+    let orderHistory = [];
+
+    let bursaOrders = [
+        { id: 'BRS-1', service: 'Ojek', route: 'Telang → Stasiun Gubeng', fare: 55000, loc: '300m dari lokasi Anda' },
+        { id: 'BRS-2', service: 'Kurir', route: 'Graha Kamal → Kampus UTM', fare: 8000, loc: '600m dari lokasi Anda' }
+    ];
+
+    function saveAppState() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                rainMode, maintenanceMode, currentUser, drivers, warungs,
+                pendingDrivers, usersList, orderHistory, bursaOrders
+            }));
+        } catch (e) {}
+    }
+
+    function loadAppState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (typeof d.rainMode === 'boolean') rainMode = d.rainMode;
+            if (typeof d.maintenanceMode === 'boolean') maintenanceMode = d.maintenanceMode;
+            if (d.currentUser) currentUser = d.currentUser;
+            if (Array.isArray(d.drivers) && d.drivers.length) { drivers.length = 0; drivers.push(...d.drivers); }
+            if (Array.isArray(d.warungs) && d.warungs.length) { warungs.length = 0; warungs.push(...d.warungs); }
+            if (Array.isArray(d.pendingDrivers)) pendingDrivers = d.pendingDrivers;
+            if (Array.isArray(d.usersList) && d.usersList.length) usersList = d.usersList;
+            if (Array.isArray(d.orderHistory)) orderHistory = d.orderHistory;
+            if (Array.isArray(d.bursaOrders)) bursaOrders = d.bursaOrders;
+        } catch (e) {}
+    }
+
+    let orderState = {
+        service: 'Ojek', pickup: 'Telang', dropoff: 'Kampus UTM',
+        pCoords: [-7.12965, 112.72630], dCoords: [-7.12775, 112.72318],
+        isFixed: true, km: 1.2, baseFare: 5000, parkFare: 0, hubDisc: 0, totalFare: 5000,
+        payMethod: 'Cash', star: 0, stage: 1, geoPts: null
+    };
+
+    let courierState = {
+        pickup: 'Telang', dropoff: 'Kampus UTM',
+        pCoords: [-7.12965, 112.72630], dCoords: [-7.12775, 112.72318],
+        isFixed: true, km: 1.2, baseFare: 5000, parkFare: 0, talangan: 0, totalFare: 5000, geoPts: null
+    };
+
+    let ojekMap = null, courierMap = null, tripMap = null;
+    let ojekMarkers = [], ojekLine = null, pMarker = null, dMarker = null;
+    let kurLine = null, kurPMarker = null, kurDMarker = null;
+    let tripLine = null, tripDrvMarker = null;
+    let waitInterval = null;
+    let gmapsLoaded = false;
+
+    /* ============================================================
+       AUTENTIKASI & NAVIGASI LAYAR (PRODUCTION)
+       ============================================================ */
+    function switchAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('form-login').classList.toggle('hidden', !isLogin);
+        document.getElementById('form-register').classList.toggle('hidden', isLogin);
+        document.getElementById('auth-tab-login').className = isLogin ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+        document.getElementById('auth-tab-register').className = !isLogin ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+    }
+
+    function handleConsumerRegister(e) {
+        e.preventDefault();
+        const name = document.getElementById('reg-name').value.trim();
+        const wa = document.getElementById('reg-wa').value.trim();
+        const email = document.getElementById('reg-email').value.trim().toLowerCase();
+        const pass = document.getElementById('reg-pass').value;
+
+        if (usersList.some(u => u.email === email)) {
+            return showToast('Email sudah terdaftar. Silakan masuk.');
+        }
+        const newUser = { id: Date.now(), name, wa, email, pass, blocked: false, isDriverApproved: false };
+        usersList.push(newUser);
+        saveAppState();
+        showToast('Pendaftaran berhasil! Selamat datang di MTM Telang.');
+        enterRole('konsumen', name, email, false);
+    }
+
+    function handleLoginSubmit(e) {
+        e.preventDefault();
+        if (!document.getElementById('login-terms').checked) {
+            return showToast('Harap setujui Syarat & Ketentuan terlebih dahulu.');
+        }
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const pass = document.getElementById('login-pass').value;
+        const found = usersList.find(u => u.email === email);
+
+        if (found && found.blocked) {
+            return showToast('Akun Anda sedang diblokir oleh Admin.');
+        }
+        if (email === ADMIN_EMAIL) {
+            if (pass !== (found ? found.pass : 'adminmtm2026')) {
+                return showToast('Kata sandi Admin tidak sesuai.');
+            }
+            return enterRole('admin', 'Admin MTM Telang', email, false);
+        }
+        if (!found) {
+            return showToast('Email belum terdaftar. Silakan pilih tab Daftar Baru.');
+        }
+        if (found.pass && found.pass !== pass) {
+            return showToast('Kata sandi salah. Silakan coba lagi.');
+        }
+        enterRole('konsumen', found.name, email, !!found.isDriverApproved);
+    }
+
+    function handleGoogleLogin() {
+        if (!document.getElementById('login-terms').checked) {
+            return showToast('Harap setujui Syarat & Ketentuan terlebih dahulu.');
+        }
+        const email = 'pengguna.google@gmail.com';
+        let found = usersList.find(u => u.email === email);
+        if (!found) {
+            found = { id: Date.now(), name: 'Pengguna Google', wa: '', email, pass: '', blocked: false, isDriverApproved: false };
+            usersList.push(found);
+            saveAppState();
+        }
+        if (found.blocked) return showToast('Akun Anda sedang diblokir oleh Admin.');
+        enterRole('konsumen', found.name, found.email, !!found.isDriverApproved);
+    }
+
+    function enterRole(role, name, email, isDriverApproved) {
+        currentUser = { role, name, email, isDriverApproved: !!isDriverApproved };
+        saveAppState();
+        if (role === 'admin') {
+            hideNav();
+            renderAdmin();
+            openScreen('screen-admin');
+            return;
+        }
+        if (role === 'konsumen' && maintenanceMode) {
+            hideNav();
+            openScreen('screen-maintenance');
+            return;
+        }
+        playSplash(() => {
+            document.getElementById('home-greeting').textContent = name;
+            document.getElementById('prof-name').textContent = name;
+            document.getElementById('prof-email').textContent = email;
+            document.getElementById('dual-mode-card').classList.toggle('hidden', !isDriverApproved);
+            const nav = document.getElementById('consumer-nav');
+            nav.classList.remove('hidden');
+            nav.classList.add('flex');
+            document.getElementById('home-rain-banner').classList.toggle('hidden', !rainMode);
+            renderOrders();
+            renderWarungCatalog();
+            openScreen('screen-home');
+        });
+    }
+
+    function switchToDriverMode() {
+        hideNav();
+        const drvObj = drivers.find(d => d.name.toLowerCase() === currentUser.name.toLowerCase()) || drivers[0];
+        driverSuspended = !drvObj.paid;
+        document.getElementById('drv-dash-name').textContent = currentUser.name;
+        renderDriverDash();
+        openScreen('screen-driver');
+        showToast('Beralih ke Mode Driver.');
+    }
+
+    function switchToConsumerMode() {
+        const nav = document.getElementById('consumer-nav');
+        nav.classList.remove('hidden');
+        nav.classList.add('flex');
+        openScreen('screen-home');
+        showToast('Kembali ke Mode Konsumen.');
+    }
+
+    function logout() {
+        hideNav();
+        clearInterval(waitInterval);
+        if (gpsWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
+        }
+        currentUser = null;
+        saveAppState();
+        openScreen('screen-login');
+        showToast('Anda telah keluar dari akun.');
+    }
+
+    /* ============================================================
+       GPS ASLI PERANGKAT (GEOLOCATION API)
+       ============================================================ */
+    function locateUserOnMap(target) {
+        if (!navigator.geolocation) {
+            return showToast('Browser Anda tidak mendukung GPS.');
+        }
+        showToast('Mendeteksi lokasi GPS Anda...');
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                if (target === 'ojek') {
+                    switchOjekMode('custom');
+                    orderState.pickup = `Lokasi GPS Saya (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    orderState.pCoords = [lat, lng];
+                    orderState.isFixed = false;
+                    document.getElementById('ojek-pickup-lbl').textContent = orderState.pickup;
+                    if (ojekMap) ojekMap.setView([lat, lng], 16);
+                    fetchOjekOsrm();
+                } else {
+                    switchCourierMode('custom');
+                    courierState.pickup = `Lokasi GPS Saya (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                    courierState.pCoords = [lat, lng];
+                    courierState.isFixed = false;
+                    document.getElementById('kur-pickup-lbl').textContent = courierState.pickup;
+                    if (courierMap) courierMap.setView([lat, lng], 16);
+                    fetchCourierOsrm();
+                }
+                showToast('Titik jemput berhasil disesuaikan dengan GPS Anda!');
+            },
+            () => {
+                openModal('modal-gps-help');
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    }
+
+    function openScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById(id);
+        if (target) target.classList.add('active');
+        window.scrollTo(0, 0);
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+            b.classList.remove('text-brand');
+            b.classList.add('text-muted');
+        });
+        if (id === 'screen-home') document.getElementById('nav-home')?.classList.replace('text-muted', 'text-brand');
+        if (id === 'screen-ojek') document.getElementById('nav-ojek')?.classList.replace('text-muted', 'text-brand');
+        if (id === 'screen-orders') document.getElementById('nav-orders')?.classList.replace('text-muted', 'text-brand');
+        if (id === 'screen-profile') document.getElementById('nav-profile')?.classList.replace('text-muted', 'text-brand');
+
+        if (id === 'screen-ojek') setTimeout(initOjekMap, 70);
+        if (id === 'screen-courier') setTimeout(initCourierMap, 70);
+        if (id === 'screen-active-trip') setTimeout(initTripMap, 70);
+        safeIcons();
+    }
+
+    /* ============================================================
+       ANIMASI TRANSISI RUTE MOTOR HALUS (requestAnimationFrame)
+       ============================================================ */
+    function playSplash(callback) {
+        hideNav();
+        openScreen('screen-splash');
+        const path = document.getElementById('splash-route-path');
+        const bike = document.getElementById('splash-bike');
+        if (!path || !bike) return callback();
+
+        const len = path.getTotalLength();
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len;
+
+        const duration = 2000;
+        const start = performance.now();
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function step(now) {
+            const raw = Math.min(1, (now - start) / duration);
+            const t = easeInOutCubic(raw);
+            const dist = t * len;
+            const pt = path.getPointAtLength(dist);
+            path.style.strokeDashoffset = len - dist;
+            bike.setAttribute('transform', `translate(${pt.x}, ${pt.y})`);
+            if (raw < 1) {
+                requestAnimationFrame(step);
+            } else {
+                setTimeout(callback, 200);
+            }
+        }
+        requestAnimationFrame(step);
+    }
+
+    /* ============================================================
+       MENU OJEK: PETA GOOGLE MAPS + OSRM + RADAR DRIVER
+       ============================================================ */
+    function quickRouteOjek(routeId) {
+        openScreen('screen-ojek');
+        setTimeout(() => {
+            const sel = document.getElementById('ojek-route-select');
+            if (sel) {
+                sel.value = String(routeId);
+                switchOjekMode('popular');
+            }
+        }, 120);
+    }
+
+    function openOjekWithHub() {
+        quickRouteOjek(12);
+    }
+
+    function initOjekMap() {
+        const sel = document.getElementById('ojek-route-select');
+        if (sel && !sel.options.length) {
+            sel.innerHTML = fixedRoutes.map(r => {
+                const discTag = DISCOUNT_HUBS.includes(r.pickup) ? ' [Diskon 2K]' : '';
+                return `<option value="${r.id}">${r.pickup} → ${r.dropoff} (${formatRp(r.fare)})${discTag}</option>`;
+            }).join('');
+            sel.value = '2';
+        }
+
+        if (!ojekMap) {
+            ojekMap = L.map('ojek-map', { zoomControl: false, attributionControl: false }).setView(UTM_CENTER, 15);
+            L.tileLayer(GOOGLE_ROAD_TILES, { maxZoom: 20 }).addTo(ojekMap);
+            ojekMap.on('click', (e) => {
+                if (ojekMode !== 'custom') switchOjekMode('custom');
+                if (activePinTarget === 'pickup') {
+                    orderState.pickup = `Pin Jemput (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
+                    orderState.pCoords = [e.latlng.lat, e.latlng.lng];
+                    document.getElementById('ojek-pickup-lbl').textContent = orderState.pickup;
+                    setOjekPinTarget('dropoff');
+                } else {
+                    orderState.dropoff = `Pin Tujuan (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
+                    orderState.dCoords = [e.latlng.lat, e.latlng.lng];
+                    document.getElementById('ojek-dropoff-lbl').textContent = orderState.dropoff;
+                }
+                orderState.isFixed = false;
+                fetchOjekOsrm();
+            });
+            onOjekRouteChange();
+            renderOjekDrivers();
+        } else {
+            ojekMap.invalidateSize();
+            renderOjekDrivers();
+            recalculateOjekPrice();
+        }
+    }
+
+    function switchOjekMode(mode) {
+        ojekMode = mode;
+        document.getElementById('panel-ojek-popular').classList.toggle('hidden', mode !== 'popular');
+        document.getElementById('panel-ojek-custom').classList.toggle('hidden', mode !== 'custom');
+        document.getElementById('ojek-map-hint').classList.toggle('hidden', mode !== 'custom');
+        document.getElementById('omode-popular').className = mode === 'popular' ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+        document.getElementById('omode-custom').className = mode === 'custom' ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+        if (mode === 'popular') onOjekRouteChange();
+        else { orderState.isFixed = false; fetchOjekOsrm(); }
+    }
+
+    function setOjekPinTarget(t) {
+        activePinTarget = t;
+        document.getElementById('ojek-hint-lbl').textContent = t === 'pickup' ? 'Jemput' : 'Tujuan';
+        document.getElementById('btn-ojek-pickup').className = t === 'pickup' ? 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-ok text-white' : 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink';
+        document.getElementById('btn-ojek-dropoff').className = t === 'dropoff' ? 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-brand text-white' : 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink';
+    }
+
+    function onOjekRouteChange() {
+        const r = fixedRoutes.find(x => String(x.id) === document.getElementById('ojek-route-select').value);
+        if (!r) return;
+        orderState.service = 'Ojek';
+        orderState.isFixed = true;
+        orderState.pickup = r.pickup;
+        orderState.dropoff = r.dropoff;
+        orderState.pCoords = [...r.p];
+        orderState.dCoords = [...r.d];
+        orderState.baseFare = r.fare;
+        fetchOjekOsrm();
+    }
+
+    async function fetchOjekOsrm() {
+        const [lat1, lng1] = orderState.pCoords;
+        const [lat2, lng2] = orderState.dCoords;
+        let km = haversineKm(orderState.pCoords, orderState.dCoords) * 1.25;
+        let pts = [orderState.pCoords, orderState.dCoords];
+        try {
+            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`);
+            if (res.ok) {
+                const j = await res.json();
+                if (j.routes && j.routes[0]) {
+                    km = j.routes[0].distance / 1000;
+                    pts = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+                }
+            }
+        } catch (e) {}
+
+        orderState.km = Math.max(0.5, km);
+        orderState.geoPts = pts;
+        if (!orderState.isFixed) {
+            orderState.baseFare = Math.max(5000, Math.ceil((orderState.km * 2500) / 500) * 500);
+        }
+        if (ojekMap) {
+            if (ojekLine) ojekMap.removeLayer(ojekLine);
+            if (pMarker) ojekMap.removeLayer(pMarker);
+            if (dMarker) ojekMap.removeLayer(dMarker);
+            ojekLine = L.polyline(pts, { color: '#C81E1E', weight: 4.5 }).addTo(ojekMap);
+            pMarker = L.marker(orderState.pCoords, { icon: L.divIcon({ html: '<div class="pin-dot pin-pickup">A</div>', className: '', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(ojekMap);
+            dMarker = L.marker(orderState.dCoords, { icon: L.divIcon({ html: '<div class="pin-dot pin-dropoff">B</div>', className: '', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(ojekMap);
+            ojekMap.fitBounds(ojekLine.getBounds(), { padding: [30, 30] });
+        }
+        recalculateOjekPrice();
+    }
+
+    function recalculateOjekPrice() {
+        orderState.parkFare = parseInt(document.getElementById('ojek-parking').value, 10) || 0;
+        orderState.hubDisc = DISCOUNT_HUBS.includes(orderState.pickup) ? 2000 : 0;
+        const rainAdd = rainMode ? 2000 : 0;
+        orderState.totalFare = Math.max(3000, orderState.baseFare + orderState.parkFare + rainAdd - orderState.hubDisc);
+
+        document.getElementById('ojek-fare-label').textContent = orderState.isFixed
+            ? `Tarif Rute Tetap (${orderState.km.toFixed(1)} km)`
+            : `Tarif Bebas (${orderState.km.toFixed(1)} km × Rp2.500)`;
+        document.getElementById('ojek-base-val').textContent = formatRp(orderState.baseFare);
+        document.getElementById('ojek-disc-row').classList.toggle('hidden', orderState.hubDisc === 0);
+        document.getElementById('ojek-rain-row').classList.toggle('hidden', !rainMode);
+        document.getElementById('ojek-total-val').textContent = formatRp(orderState.totalFare);
+    }
+
+    function setDriverFilter(f) {
+        driverFilter = f;
+        ['all', 'available', 'female'].forEach(k => {
+            const el = document.getElementById('flt-' + k);
+            if (el) el.className = k === f ? 'px-2 py-0.5 rounded-lg text-[10px] font-bold bg-ink text-white' : 'px-2 py-0.5 rounded-lg text-[10px] font-bold bg-canvas text-muted';
+        });
+        renderOjekDrivers();
+    }
+
+    function renderOjekDrivers() {
+        const list = drivers.filter(d => {
+            if (driverFilter === 'available') return d.status === 'available';
+            if (driverFilter === 'female') return d.gender === 'female';
+            return true;
+        });
+
+        const container = document.getElementById('ojek-driver-list');
+        if (!list.length) {
+            container.innerHTML = `<div class="p-3 bg-canvas rounded-2xl text-xs text-muted w-full text-center">Belum ada driver sesuai filter yang sedang ON.</div>`;
+        } else {
+            container.innerHTML = list.map(d => {
+                const isSel = d.id === selectedDriverId;
+                const badge = d.status === 'available' ? '<span class="text-[9px] font-bold text-ok">Tersedia</span>' : '<span class="text-[9px] font-bold text-warn">Antar Order</span>';
+                return `
+                    <button type="button" onclick="selectOjekDriver(${d.id})" class="pressable flex-shrink-0 w-44 p-3 rounded-2xl border text-left ${isSel ? 'border-brand bg-brand-soft' : 'border-gray-200 bg-white'}">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-extrabold text-ink truncate">${d.name}</span>
+                            ${badge}
+                        </div>
+                        <p class="text-[10px] text-muted truncate">${d.plate}</p>
+                        <p class="text-[10px] font-bold text-ink mt-1">★ ${d.rating} • ${d.distM}m (±${d.eta} mnt)</p>
+                    </button>`;
+            }).join('');
+        }
+
+        if (ojekMap) {
+            ojekMarkers.forEach(m => ojekMap.removeLayer(m));
+            ojekMarkers = [];
+            list.forEach(d => {
+                const cls = d.id === selectedDriverId ? 'selected' : (d.status === 'available' ? 'avail' : 'busy');
+                const m = L.marker([d.lat, d.lng], {
+                    icon: L.divIcon({ html: `<div class="driver-marker ${cls}">🏍️</div>`, className: '', iconSize: [34, 34], iconAnchor: [17, 17] })
+                }).addTo(ojekMap).on('click', () => selectOjekDriver(d.id));
+                ojekMarkers.push(m);
+            });
+        }
+    }
+
+    function selectOjekDriver(id) {
+        selectedDriverId = id;
+        renderOjekDrivers();
+    }
+
+    function openExternalGmaps() {
+        window.open(`https://www.google.com/maps/dir/?api=1&origin=${orderState.pCoords.join(',')}&destination=${orderState.dCoords.join(',')}&travelmode=two-wheeler`, '_blank');
+    }
+
+    /* ============================================================
+       KURIR: PETA GOOGLE MAPS + OSRM + HARGA OTOMATIS
+       ============================================================ */
+    function initCourierMap() {
+        const sel = document.getElementById('courier-route-select');
+        if (sel && !sel.options.length) {
+            sel.innerHTML = fixedRoutes.slice(0, 11).map(r => `<option value="${r.id}">${r.pickup} → ${r.dropoff} (${formatRp(r.fare)})</option>`).join('');
+            sel.value = '2';
+        }
+        if (!courierMap) {
+            courierMap = L.map('courier-map', { zoomControl: false, attributionControl: false }).setView(UTM_CENTER, 15);
+            L.tileLayer(GOOGLE_ROAD_TILES, { maxZoom: 20 }).addTo(courierMap);
+            courierMap.on('click', (e) => {
+                if (courierMode !== 'custom') switchCourierMode('custom');
+                if (courierPinTarget === 'pickup') {
+                    courierState.pickup = `Pin Jemput (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
+                    courierState.pCoords = [e.latlng.lat, e.latlng.lng];
+                    document.getElementById('kur-pickup-lbl').textContent = courierState.pickup;
+                    setCourierPinTarget('dropoff');
+                } else {
+                    courierState.dropoff = `Pin Tujuan (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
+                    courierState.dCoords = [e.latlng.lat, e.latlng.lng];
+                    document.getElementById('kur-dropoff-lbl').textContent = courierState.dropoff;
+                }
+                courierState.isFixed = false;
+                fetchCourierOsrm();
+            });
+            onCourierRouteChange();
+        } else {
+            courierMap.invalidateSize();
+            recalculateCourierPrice();
+        }
+    }
+
+    function switchCourierMode(mode) {
+        courierMode = mode;
+        document.getElementById('panel-courier-popular').classList.toggle('hidden', mode !== 'popular');
+        document.getElementById('panel-courier-custom').classList.toggle('hidden', mode !== 'custom');
+        document.getElementById('courier-map-hint').classList.toggle('hidden', mode !== 'custom');
+        document.getElementById('cmode-popular').className = mode === 'popular' ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+        document.getElementById('cmode-custom').className = mode === 'custom' ? 'py-2 text-xs font-bold rounded-xl bg-white text-ink shadow-sm' : 'py-2 text-xs font-semibold rounded-xl text-muted';
+        if (mode === 'popular') onCourierRouteChange();
+        else { courierState.isFixed = false; fetchCourierOsrm(); }
+    }
+
+    function setCourierPinTarget(t) {
+        courierPinTarget = t;
+        document.getElementById('courier-hint-lbl').textContent = t === 'pickup' ? 'Jemput Barang' : 'Tujuan Barang';
+        document.getElementById('btn-kur-pickup').className = t === 'pickup' ? 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-ok text-white' : 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink';
+        document.getElementById('btn-kur-dropoff').className = t === 'dropoff' ? 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-brand text-white' : 'px-2.5 py-1 rounded-xl text-[11px] font-bold bg-white border border-gray-200 text-ink';
+    }
+
+    function onCourierRouteChange() {
+        const r = fixedRoutes.find(x => String(x.id) === document.getElementById('courier-route-select').value);
+        if (!r) return;
+        courierState.isFixed = true;
+        courierState.pickup = r.pickup;
+        courierState.dropoff = r.dropoff;
+        courierState.pCoords = [...r.p];
+        courierState.dCoords = [...r.d];
+        courierState.baseFare = r.fare;
+        fetchCourierOsrm();
+    }
+
+    async function fetchCourierOsrm() {
+        const [lat1, lng1] = courierState.pCoords;
+        const [lat2, lng2] = courierState.dCoords;
+        let km = haversineKm(courierState.pCoords, courierState.dCoords) * 1.25;
+        let pts = [courierState.pCoords, courierState.dCoords];
+        try {
+            const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`);
+            if (res.ok) {
+                const j = await res.json();
+                if (j.routes && j.routes[0]) {
+                    km = j.routes[0].distance / 1000;
+                    pts = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+                }
+            }
+        } catch (e) {}
+
+        courierState.km = Math.max(0.5, km);
+        courierState.geoPts = pts;
+        if (!courierState.isFixed) {
+            courierState.baseFare = Math.max(5000, Math.ceil((courierState.km * 2500) / 500) * 500);
+        }
+        if (courierMap) {
+            if (kurLine) courierMap.removeLayer(kurLine);
+            if (kurPMarker) courierMap.removeLayer(kurPMarker);
+            if (kurDMarker) courierMap.removeLayer(kurDMarker);
+            kurLine = L.polyline(pts, { color: '#C81E1E', weight: 4.5 }).addTo(courierMap);
+            kurPMarker = L.marker(courierState.pCoords, { icon: L.divIcon({ html: '<div class="pin-dot pin-pickup">A</div>', className: '', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(courierMap);
+            kurDMarker = L.marker(courierState.dCoords, { icon: L.divIcon({ html: '<div class="pin-dot pin-dropoff">B</div>', className: '', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(courierMap);
+            courierMap.fitBounds(kurLine.getBounds(), { padding: [30, 30] });
+        }
+        recalculateCourierPrice();
+    }
+
+    function recalculateCourierPrice() {
+        courierState.parkFare = parseInt(document.getElementById('kur-parking').value, 10) || 0;
+        courierState.talangan = parseInt(document.getElementById('kur-talangan').value, 10) || 0;
+        const rainAdd = rainMode ? 2000 : 0;
+        courierState.totalFare = courierState.baseFare + courierState.parkFare + courierState.talangan + rainAdd;
+        document.getElementById('kur-fare-label').textContent = courierState.isFixed
+            ? `Tarif Rute Tetap (${courierState.km.toFixed(1)} km)`
+            : `Tarif Bebas (${courierState.km.toFixed(1)} km × Rp2.500)`;
+        document.getElementById('kur-base-val').textContent = formatRp(courierState.baseFare);
+        document.getElementById('kur-total-val').textContent = formatRp(courierState.totalFare);
+    }
+
+    function openCourierExternalGmaps() {
+        window.open(`https://www.google.com/maps/dir/?api=1&origin=${courierState.pCoords.join(',')}&destination=${courierState.dCoords.join(',')}&travelmode=two-wheeler`, '_blank');
+    }
+
+    function submitCourierOrder(e) {
+        e.preventDefault();
+        orderState = {
+            ...orderState,
+            service: 'Kurir',
+            pickup: courierState.pickup,
+            dropoff: courierState.dropoff,
+            pCoords: [...courierState.pCoords],
+            dCoords: [...courierState.dCoords],
+            geoPts: courierState.geoPts,
+            baseFare: courierState.baseFare,
+            parkFare: courierState.parkFare,
+            hubDisc: 0,
+            totalFare: courierState.totalFare
+        };
+        acceptWaitingOrder();
+    }
+
+    /* ============================================================
+       MAKANAN & JASA LAINNYA
+       ============================================================ */
+    function renderWarungCatalog() {
+        const el = document.getElementById('warung-catalog-list');
+        if (!el) return;
+        el.innerHTML = warungs.map(w => `
+            <div class="bg-white rounded-3xl p-3.5 shadow-soft flex items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h4 class="text-xs font-extrabold text-ink">${w.name}</h4>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold ${w.open ? 'bg-emerald-100 text-ok' : 'bg-gray-200 text-muted'}">${w.open ? 'Buka' : 'Tutup'}</span>
+                    </div>
+                    <p class="text-[11px] text-muted">${w.loc} • ${w.menu}</p>
+                </div>
+                <button ${w.open ? '' : 'disabled'} onclick="pickWarung('${w.name}')" class="pressable px-3 py-1.5 rounded-xl text-[11px] font-bold ${w.open ? 'bg-brand-soft text-brand' : 'bg-canvas text-muted'}">Pilih</button>
+            </div>`).join('');
+    }
+
+    function pickWarung(name) {
+        document.getElementById('food-warung').value = name;
+        showToast('Warung dipilih. Silakan lengkapi pesanan.');
+    }
+
+    function submitFoodOrder(e) {
+        e.preventDefault();
+        const est = parseInt(document.getElementById('food-est').value, 10) || 0;
+        if (est > 75000) return showToast('Talangan maksimal Rp75.000.');
+        orderState = {
+            ...orderState,
+            service: 'Makanan',
+            pickup: document.getElementById('food-warung').value,
+            dropoff: document.getElementById('food-dest').value,
+            baseFare: 5000,
+            parkFare: 0,
+            totalFare: 5000 + est
+        };
+        acceptWaitingOrder();
+    }
+
+    function submitCustomChatOrder(e) {
+        e.preventDefault();
+        orderState = {
+            ...orderState,
+            service: 'Jasa Lain',
+            pickup: document.getElementById('custom-loc').value,
+            dropoff: 'Sesuai Chat Driver',
+            baseFare: 5000,
+            parkFare: 0,
+            totalFare: 5000
+        };
+        acceptWaitingOrder();
+        setTimeout(() => openModal('modal-chat'), 300);
+    }
+
+    /* ============================================================
+       MENUNGGU DRIVER & PELACAKAN 2 TAHAP
+       ============================================================ */
+    function startWaitingDriver() {
+        const drv = drivers.find(d => d.id === selectedDriverId) || drivers[0];
+        document.getElementById('wait-driver-name').textContent = `Mengirim permintaan eksklusif ke ${drv.name}`;
+        let sec = 90;
+        document.getElementById('wait-timer').textContent = sec;
+        clearInterval(waitInterval);
+        waitInterval = setInterval(() => {
+            sec--;
+            document.getElementById('wait-timer').textContent = sec;
+            if (sec <= 0) {
+                clearInterval(waitInterval);
+                showToast('Waktu tunggu habis. Driver belum merespons, silakan pilih driver lain.');
+                openScreen('screen-ojek');
+            }
+        }, 1000);
+        openScreen('screen-waiting');
+    }
+
+    function confirmOrderViaDriverWA() {
+        clearInterval(waitInterval);
+        bursaOrders.unshift({
+            id: 'BRS-' + Date.now().toString().slice(-4),
+            service: orderState.service,
+            route: `${orderState.pickup} → ${orderState.dropoff}`,
+            fare: orderState.totalFare,
+            loc: 'Order masuk baru'
+        });
+        saveAppState();
+        openDriverWA();
+        acceptWaitingOrder();
+    }
+
+    function cancelWaiting() {
+        clearInterval(waitInterval);
+        openScreen('screen-ojek');
+    }
+
+    function acceptWaitingOrder() {
+        clearInterval(waitInterval);
+        const drv = drivers.find(d => d.id === selectedDriverId) || drivers[0];
+        orderState.stage = 1;
+        document.getElementById('trip-drv-name').textContent = drv.name;
+        document.getElementById('trip-drv-plate').textContent = drv.plate;
+        document.getElementById('trip-pickup-txt').textContent = orderState.pickup;
+        document.getElementById('trip-dropoff-txt').textContent = orderState.dropoff;
+        document.getElementById('trip-fare-txt').textContent = formatRp(orderState.totalFare);
+        document.getElementById('trip-stage-badge').textContent = 'Pesanan Aktif • Dalam Perjalanan';
+        document.getElementById('trip-stage-badge').className = 'px-3.5 py-1.5 bg-ok text-white rounded-full shadow-float text-[11px] font-extrabold';
+        openScreen('screen-active-trip');
+    }
+
+    function initTripMap() {
+        if (!tripMap) {
+            tripMap = L.map('trip-map', { zoomControl: false, attributionControl: false }).setView(UTM_CENTER, 15);
+            L.tileLayer(GOOGLE_ROAD_TILES, { maxZoom: 20 }).addTo(tripMap);
+        } else {
+            tripMap.invalidateSize();
+        }
+        const pts = orderState.geoPts || [orderState.pCoords, orderState.dCoords];
+        if (tripLine) tripMap.removeLayer(tripLine);
+        if (tripDrvMarker) tripMap.removeLayer(tripDrvMarker);
+        tripLine = L.polyline(pts, { color: orderState.stage === 1 ? '#059669' : '#C81E1E', weight: 4.5 }).addTo(tripMap);
+        tripDrvMarker = L.marker(pts[0], { icon: L.divIcon({ html: '<div class="driver-marker selected">🏍️</div>', className: '', iconSize: [34, 34], iconAnchor: [17, 17] }) }).addTo(tripMap);
+        tripMap.fitBounds(tripLine.getBounds(), { padding: [30, 30] });
+    }
+
+    function advanceTripStage() {
+        orderState.stage = 2;
+        document.getElementById('trip-stage-badge').textContent = 'Tahap 2: Menuju Tujuan Akhir';
+        document.getElementById('trip-stage-badge').className = 'px-3.5 py-1.5 bg-brand text-white rounded-full shadow-float text-[11px] font-extrabold';
+        document.getElementById('btn-stage-pickup').classList.add('hidden');
+        initTripMap();
+        showToast('Driver telah menjemput Anda. Menuju tujuan!');
+    }
+
+    function triggerArrivalModal() {
+        document.getElementById('arr-base').textContent = formatRp(orderState.baseFare);
+        document.getElementById('arr-park').textContent = formatRp(orderState.parkFare);
+        document.getElementById('arr-total').textContent = formatRp(orderState.totalFare);
+        setStar(0);
+        selectPayMethod('Cash');
+        openModal('modal-arrival');
+    }
+
+    function selectPayMethod(m) {
+        orderState.payMethod = m;
+        document.getElementById('pay-cash').className = m === 'Cash' ? 'py-2.5 rounded-xl text-xs font-bold border-2 border-brand bg-brand-soft text-brand' : 'py-2.5 rounded-xl text-xs font-bold border border-gray-200 bg-canvas text-ink';
+        document.getElementById('pay-qris').className = m === 'QRIS' ? 'py-2.5 rounded-xl text-xs font-bold border-2 border-brand bg-brand-soft text-brand' : 'py-2.5 rounded-xl text-xs font-bold border border-gray-200 bg-canvas text-ink';
+        document.getElementById('qris-box').classList.toggle('hidden', m !== 'QRIS');
+    }
+
+    function setStar(n) {
+        orderState.star = n;
+        document.querySelectorAll('.star-btn').forEach((btn, idx) => {
+            btn.className = idx < n ? 'star-btn text-amber-400' : 'star-btn text-gray-300';
+        });
+    }
+
+    function finishOrder(skipped) {
+        const drv = drivers.find(d => d.id === selectedDriverId) || drivers[0];
+        drv.points += 10 + (orderState.star === 5 ? 5 : 0);
+        drv.completed += 1;
+        orderHistory.unshift({
+            id: 'ORD-' + Math.floor(100 + Math.random() * 900),
+            service: orderState.service,
+            pickup: orderState.pickup,
+            dropoff: orderState.dropoff,
+            total: orderState.totalFare,
+            status: 'Selesai',
+            date: 'Baru saja'
+        });
+        closeModal('modal-arrival');
+        saveAppState();
+        renderOrders();
+        openScreen('screen-orders');
+        showToast(skipped ? 'Pesanan selesai! Terima kasih.' : 'Pesanan & ulasan tersimpan!');
+    }
+
+    function confirmCancelOrder() {
+        const r = document.getElementById('cancel-reason').value;
+        closeModal('modal-cancel');
+        openScreen('screen-home');
+        showToast('Pesanan dibatalkan: ' + r);
+    }
+
+    /* ============================================================
+       CHAT, WHATSAPP & RIWAYAT
+       ============================================================ */
+    function sendChatMessage(e) {
+        e.preventDefault();
+        const inp = document.getElementById('chat-input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        const box = document.getElementById('chat-messages');
+        box.insertAdjacentHTML('beforeend', `<div class="bg-brand text-white px-3 py-2 rounded-2xl max-w-[80%] ml-auto">${txt}</div>`);
+        inp.value = '';
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function sendChatPhoto(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const box = document.getElementById('chat-messages');
+        box.insertAdjacentHTML('beforeend', `<div class="ml-auto max-w-[70%]"><img src="${url}" class="rounded-2xl border border-gray-200 max-h-36 object-cover"></div>`);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function openDriverWA() {
+        const drv = drivers.find(d => d.id === selectedDriverId) || drivers[0];
+        const num = drv.nim.replace(/^0/, '62');
+        const text = encodeURIComponent(`Halo ${drv.name}, saya pemesan MTM Telang (${orderState.service}) dari ${orderState.pickup} ke ${orderState.dropoff}.`);
+        window.open(`https://wa.me/${num}?text=${text}`, '_blank');
+    }
+
+    function shareTripWA() {
+        const drv = drivers.find(d => d.id === selectedDriverId) || drivers[0];
+        const text = encodeURIComponent(`Info Perjalanan MTM Telang: Saya bersama driver ${drv.name} (${drv.plate}) dari ${orderState.pickup} menuju ${orderState.dropoff}.`);
+        window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
+
+    function openHelpWA() {
+        const text = encodeURIComponent('Halo Admin MTM Telang, saya butuh bantuan terkait layanan/akun.');
+        window.open(`https://wa.me/${ADMIN_WA}?text=${text}`, '_blank');
+    }
+
+    function renderOrders() {
+        const el = document.getElementById('orders-list');
+        if (!el) return;
+        if (!orderHistory.length) {
+            el.innerHTML = `<div class="bg-white rounded-3xl p-6 text-center text-xs text-muted shadow-soft">Belum ada riwayat pesanan. Mulai pesan ojek, makanan, atau kurir dari Beranda.</div>`;
+            return;
+        }
+        el.innerHTML = orderHistory.map(o => `
+            <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="px-2.5 py-0.5 bg-brand-soft text-brand text-[10px] font-extrabold rounded-full">${o.service}</span>
+                    <span class="text-[10px] font-bold text-ok">${o.status} • ${o.date}</span>
+                </div>
+                <p class="text-xs font-extrabold text-ink">${o.pickup} → ${o.dropoff}</p>
+                <div class="flex items-center justify-between pt-1 border-t border-gray-100">
+                    <span class="text-xs font-extrabold text-brand">${formatRp(o.total)}</span>
+                    <button onclick="openScreen('screen-ojek')" class="px-3 py-1 bg-canvas rounded-xl text-[11px] font-bold text-ink">Pesan Ulang</button>
+                </div>
+            </div>`).join('');
+    }
+
+    /* ============================================================
+       PENDAFTARAN MITRA (DRIVER & WARUNG)
+       ============================================================ */
+    function handleDriverRegister(e) {
+        e.preventDefault();
+        pendingDrivers.unshift({
+            id: 'P-' + Date.now(),
+            name: document.getElementById('reg-d-name').value,
+            nim: document.getElementById('reg-d-nim').value,
+            email: currentUser ? currentUser.email : '',
+            plate: document.getElementById('reg-d-plate').value,
+            docs: 'Selfie, KTM, KTP, STNK'
+        });
+        saveAppState();
+        e.target.reset();
+        document.getElementById('pending-desc').textContent = 'Pendaftaran Mitra Driver (Selfie, KTM, KTP, STNK) sedang diverifikasi Admin. Jika disetujui, menu Dual Mode akan aktif di Profil Anda.';
+        openScreen('screen-pending-driver');
+    }
+
+    function handleWarungRegister(e) {
+        e.preventDefault();
+        warungs.unshift({
+            id: Date.now(),
+            name: document.getElementById('reg-w-name').value,
+            loc: document.getElementById('reg-w-loc').value,
+            menu: document.getElementById('reg-w-menu').value,
+            open: true
+        });
+        saveAppState();
+        e.target.reset();
+        renderWarungCatalog();
+        openScreen('screen-food');
+        showToast('Warung berhasil ditambahkan ke katalog!');
+    }
+
+    /* ============================================================
+       DASBOR DRIVER (ON/OFF, POIN, IURAN 20K, WA ADMIN)
+       ============================================================ */
+    function renderDriverDash() {
+        const drv = drivers[0];
+        document.getElementById('drv-points-val').textContent = `${drv.points} Poin`;
+        document.getElementById('drv-suspend-alert').classList.toggle('hidden', !driverSuspended);
+        document.getElementById('drv-fee-status').textContent = driverSuspended ? 'Status: BELUM LUNAS (Terkunci)' : 'Status: LUNAS (Aktif)';
+        document.getElementById('drv-fee-status').className = driverSuspended ? 'text-[11px] font-bold text-brand' : 'text-[11px] font-bold text-ok';
+
+        const list = document.getElementById('drv-bursa-list');
+        if (driverSuspended) {
+            list.innerHTML = `<div class="bg-white rounded-3xl p-4 text-center text-xs text-muted">Bursa orderan terkunci sampai iuran Rp20.000 dilunasi.</div>`;
+        } else {
+            list.innerHTML = bursaOrders.map(b => `
+                <div class="bg-white rounded-3xl p-4 shadow-soft flex items-center justify-between gap-2">
+                    <div>
+                        <span class="px-2 py-0.5 bg-brand-soft text-brand text-[10px] font-extrabold rounded-full">${b.service}</span>
+                        <p class="text-xs font-extrabold text-ink mt-1">${b.route}</p>
+                        <p class="text-[10px] text-muted">${b.loc} • <strong class="text-brand">${formatRp(b.fare)}</strong></p>
+                    </div>
+                    <button onclick="takeBursaOrder('${b.id}')" class="pressable px-3.5 py-2 bg-ok text-white text-xs font-bold rounded-xl">Ambil</button>
+                </div>`).join('');
+        }
+    }
+
+    function toggleDriverOnline() {
+        const cb = document.getElementById('drv-online-cb');
+        if (driverSuspended && cb.checked) {
+            cb.checked = false;
+            return showToast('Tidak bisa ON! Iuran Rp20.000 belum dilunasi.');
+        }
+        driverOnline = cb.checked;
+        document.getElementById('drv-status-txt').textContent = driverOnline ? 'Status: ONLINE (GPS Live Aktif)' : 'Status: OFFLINE (Istirahat)';
+        document.getElementById('drv-status-txt').className = driverOnline ? 'text-xs font-extrabold text-emerald-400' : 'text-xs font-extrabold text-gray-300';
+        if (driverOnline && navigator.geolocation) {
+            gpsWatchId = navigator.geolocation.watchPosition(
+                (pos) => {
+                    drivers[0].lat = pos.coords.latitude;
+                    drivers[0].lng = pos.coords.longitude;
+                },
+                () => {},
+                { enableHighAccuracy: true }
+            );
+        } else if (gpsWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
+        }
+        showToast(driverOnline ? 'Anda kini ONLINE dan tampil di radar konsumen!' : 'Anda sedang istirahat (OFF).');
+    }
+
+    function takeBursaOrder(id) {
+        if (!driverOnline) return showToast('Aktifkan tombol ON terlebih dahulu!');
+        bursaOrders = bursaOrders.filter(x => x.id !== id);
+        drivers[0].points += 10;
+        saveAppState();
+        renderDriverDash();
+        showToast('Orderan berhasil diambil! (+10 Poin setelah selesai)');
+    }
+
+    function sendMonthlyReportWA() {
+        const drv = drivers[0];
+        const msg = encodeURIComponent(
+`LAPORAN IURAN BULANAN MTM TELANG
+Nama Driver: ${currentUser.name}
+Kendaraan: ${drv.plate}
+Total Order Bulan Ini: ${drv.completed} Order
+Total Poin: ${drv.points} Poin
+Nominal Iuran: Rp20.000
+Status: Konfirmasi Pembayaran Iuran Bulanan`
+        );
+        window.open(`https://wa.me/${ADMIN_WA}?text=${msg}`, '_blank');
+    }
+
+    function redeemPoints(cost, title) {
+        if (drivers[0].points < cost) return showToast('Poin Anda belum mencukupi.');
+        drivers[0].points -= cost;
+        closeModal('modal-reward');
+        renderDriverDash();
+        showToast(`Berhasil menukar ${title}!`);
+    }
+
+    function playOrderBeep() {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.18);
+            showToast('Suara notifikasi orderan berbunyi!');
+        } catch (e) {
+            showToast('Orderan masuk!');
+        }
+    }
+
+    /* ============================================================
+       PANEL ADMIN (5 TAB)
+       ============================================================ */
+    function switchAdminTab(n) {
+        document.querySelectorAll('.apanel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('apanel-' + n)?.classList.remove('hidden');
+        document.querySelectorAll('.atab').forEach((t, i) => {
+            t.className = (i + 1 === n)
+                ? 'atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-brand text-white'
+                : 'atab flex-shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white/10 text-gray-300';
+        });
+    }
+
+    function renderAdmin() {
+        document.getElementById('admin-stats-grid').innerHTML = `
+            <div class="bg-white rounded-3xl p-3.5 shadow-soft"><p class="text-[10px] font-bold text-muted">Driver Aktif</p><p class="text-lg font-extrabold text-ink">${drivers.length}</p></div>
+            <div class="bg-white rounded-3xl p-3.5 shadow-soft"><p class="text-[10px] font-bold text-muted">Antrean Verif</p><p class="text-lg font-extrabold text-brand">${pendingDrivers.length}</p></div>`;
+
+        document.getElementById('admin-verify-list').innerHTML = pendingDrivers.length
+            ? pendingDrivers.map(p => `
+                <div class="bg-white rounded-3xl p-4 shadow-soft space-y-2">
+                    <p class="text-xs font-extrabold text-ink">[Driver] ${p.name} (${p.nim})</p>
+                    <p class="text-[11px] text-muted">${p.plate} • ${p.docs}</p>
+                    <div class="flex gap-2">
+                        <button onclick="decideDriver('${p.id}', false)" class="flex-1 py-2 bg-brand-soft text-brand text-xs font-bold rounded-xl">Tolak</button>
+                        <button onclick="decideDriver('${p.id}', true)" class="flex-1 py-2 bg-ok text-white text-xs font-bold rounded-xl">Setujui & Aktifkan Dual Mode</button>
+                    </div>
+                </div>`).join('')
+            : `<div class="bg-white rounded-3xl p-4 text-center text-xs text-muted">Tidak ada antrean verifikasi.</div>`;
+
+        document.getElementById('admin-fee-list').innerHTML = drivers.map(d => `
+            <div class="bg-white rounded-3xl p-4 shadow-soft flex items-center justify-between gap-2">
+                <div>
+                    <p class="text-xs font-extrabold text-ink">${d.name}</p>
+                    <p class="text-[10px] text-muted">${d.plate} • ${d.points} Poin</p>
+                </div>
+                <button onclick="toggleDriverFee(${d.id})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold ${d.paid ? 'bg-emerald-100 text-ok' : 'bg-brand-soft text-brand'}">
+                    ${d.paid ? 'LUNAS Rp20k' : 'BELUM BAYAR'}
+                </button>
+            </div>`).join('');
+
+        document.getElementById('admin-warung-list').innerHTML = warungs.map(w => `
+            <div class="bg-white rounded-3xl p-4 shadow-soft flex items-center justify-between">
+                <div><p class="text-xs font-extrabold text-ink">${w.name}</p><p class="text-[10px] text-muted">${w.loc}</p></div>
+                <button onclick="toggleWarungOpen(${w.id})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold ${w.open ? 'bg-emerald-100 text-ok' : 'bg-canvas text-muted'}">${w.open ? 'Buka' : 'Tutup'}</button>
+            </div>`).join('');
+
+        document.getElementById('admin-users-list').innerHTML = usersList.map(u => `
+            <div class="bg-white rounded-3xl p-4 shadow-soft flex items-center justify-between">
+                <div><p class="text-xs font-extrabold text-ink">${u.name}</p><p class="text-[10px] text-muted">${u.email}</p></div>
+                <button onclick="toggleBlockUser(${u.id})" class="px-3 py-1.5 rounded-xl text-[11px] font-bold ${u.blocked ? 'bg-brand text-white' : 'bg-canvas text-ink'}">${u.blocked ? 'Diblokir' : 'Blokir'}</button>
+            </div>`).join('');
+    }
+
+    function decideDriver(id, ok) {
+        const p = pendingDrivers.find(x => x.id === id);
+        pendingDrivers = pendingDrivers.filter(x => x.id !== id);
+        if (ok && p) {
+            drivers.push({ id: Date.now(), name: p.name, nim: p.nim, plate: p.plate, rating: 5.0, gender: 'male', distM: 500, eta: 3, status: 'available', lat: -7.1285, lng: 112.7240, paid: true, points: 0, completed: 0 });
+            const u = usersList.find(x => x.email === p.email);
+            if (u) u.isDriverApproved = true;
+            const waText = encodeURIComponent(`Halo ${p.name}, selamat! Pendaftaran Mitra Driver MTM Telang Anda telah DISETUJUI. Silakan login dan gunakan tombol 'Beralih ke Dasbor Driver' di menu Profil Anda.`);
+            const cleanNum = p.nim.replace(/[^0-9]/g, '').replace(/^0/, '62');
+            document.getElementById('admin-verify-list').insertAdjacentHTML('beforebegin', `
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-ok space-y-2 mb-2">
+                    <p class="font-bold">${p.name} disetujui (Dual Mode Aktif)!</p>
+                    <a href="https://wa.me/${cleanNum}?text=${waText}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-ok text-white text-[11px] font-bold rounded-xl">Kirim Notifikasi WA Disetujui</a>
+                </div>`);
+        }
+        renderAdmin();
+        showToast(ok ? 'Driver disetujui (Opsi A: Dual Mode).' : 'Pendaftaran ditolak.');
+    }
+
+    function toggleDriverFee(id) {
+        const d = drivers.find(x => x.id === id);
+        if (d) d.paid = !d.paid;
+        saveAppState();
+        renderAdmin();
+    }
+
+    function toggleWarungOpen(id) {
+        const w = warungs.find(x => x.id === id);
+        if (w) w.open = !w.open;
+        saveAppState();
+        renderAdmin();
+        renderWarungCatalog();
+    }
+
+    function toggleBlockUser(id) {
+        const u = usersList.find(x => x.id === id);
+        if (u) u.blocked = !u.blocked;
+        saveAppState();
+        renderAdmin();
+    }
+
+    function toggleRainMode() {
+        rainMode = document.getElementById('adm-rain-cb').checked;
+        saveAppState();
+        showToast(rainMode ? 'Mode Hujan (+Rp2.000) diaktifkan.' : 'Mode Hujan dimatikan.');
+    }
+
+    function toggleMaintenanceMode() {
+        maintenanceMode = document.getElementById('adm-maint-cb').checked;
+        saveAppState();
+        showToast(maintenanceMode ? 'Mode Maintenance aktif.' : 'Mode Maintenance nonaktif.');
+    }
+
+    async function syncToGoogleSheet() {
+        const url = document.getElementById('adm-sheet-webhook').value.trim();
+        if (!url) return showToast('Masukkan URL Web App Google Apps Script terlebih dahulu.');
+        try { localStorage.setItem('mtm_sheet_webhook', url); } catch (e) {}
+        showToast('Mengirim rekap driver ke Google Spreadsheet...');
+        try {
+            for (const d of drivers) {
+                await fetch(url, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: d.name, plate: d.plate, paid: d.paid, points: d.points })
+                });
+            }
+            showToast('Rekap driver berhasil disinkronkan ke Google Sheet!');
+        } catch (e) {
+            showToast('Gagal terhubung ke Apps Script. Periksa URL Web App.');
+        }
+    }
+
+    function exportDriversCSV() {
+        const rows = [['Nama', 'Kendaraan', 'Status Iuran', 'Poin', 'Order Selesai']];
+        drivers.forEach(d => rows.push([d.name, d.plate, d.paid ? 'LUNAS' : 'BELUM', d.points, d.completed]));
+        const csv = rows.map(r => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'rekap_driver_mtm_telang.csv';
+        a.click();
+        showToast('File CSV berhasil diunduh.');
+    }
+
+    function copyAppScript() {
+        const el = document.getElementById('appscript-code');
+        el.select();
+        document.execCommand('copy');
+        showToast('Kode Apps Script berhasil disalin!');
+    }
+
+    /* ============================================================
+       INISIALISASI AWAL
+       ============================================================ */
+    window.addEventListener('offline', () => document.getElementById('offline-banner').classList.remove('hidden'));
+    window.addEventListener('online', () => document.getElementById('offline-banner').classList.add('hidden'));
+
+    window.onload = function () {
+        loadAppState();
+        loadSavedGmapsApi();
+        try {
+            const wh = localStorage.getItem('mtm_sheet_webhook');
+            if (wh && document.getElementById('adm-sheet-webhook')) {
+                document.getElementById('adm-sheet-webhook').value = wh;
+            }
+        } catch (e) {}
+        const admRain = document.getElementById('adm-rain-cb');
+        const admMaint = document.getElementById('adm-maint-cb');
+        if (admRain) admRain.checked = rainMode;
+        if (admMaint) admMaint.checked = maintenanceMode;
+
+        // Pulihkan sesi login otomatis jika belum logout
+        if (currentUser && currentUser.email) {
+            if (currentUser.role === 'admin') {
+                hideNav();
+                renderAdmin();
+                openScreen('screen-admin');
+            } else if (maintenanceMode) {
+                hideNav();
+                openScreen('screen-maintenance');
+            } else {
+                document.getElementById('home-greeting').textContent = currentUser.name;
+                document.getElementById('prof-name').textContent = currentUser.name;
+                document.getElementById('prof-email').textContent = currentUser.email;
+                document.getElementById('dual-mode-card').classList.toggle('hidden', !currentUser.isDriverApproved);
+                const nav = document.getElementById('consumer-nav');
+                nav.classList.remove('hidden');
+                nav.classList.add('flex');
+                document.getElementById('home-rain-banner').classList.toggle('hidden', !rainMode);
+                renderOrders();
+                renderWarungCatalog();
+                openScreen('screen-home');
+            }
+        }
+        safeIcons();
+    };
+</script>
+</body>
+</html>
