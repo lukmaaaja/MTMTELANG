@@ -83,12 +83,11 @@
             .app-shell { max-width: 100%; box-shadow: none; }
         }
         .screen {
-            display: none;
             min-height: 100vh;
             animation: fadeIn 0.22s ease-out;
         }
-        .screen.active {
-            display: block;
+        .screen:not(.active) {
+            display: none !important;
         }
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(4px); }
@@ -1384,6 +1383,24 @@
         { id: 9, pickup: 'Telang', dropoff: 'Stasiun Pasar Turi', fare: 60000, p: [-7.12965, 112.72630], d: [-7.24841, 112.73131] },
         { id: 10, pickup: 'Telang', dropoff: 'Alang-Alang', fare: 25000, p: [-7.12965, 112.72630], d: [-7.11850, 112.78520] },
         { id: 11, pickup: 'Telang', dropoff: 'Tangkel', fare: 40000, p: [-7.12965, 112.72630], d: [-7.13980, 112.79650] },
+        { id: 12, pickup: 'Terminal Bungurasih', dropoff: 'Telang', fare: 65000, p: [-7.35149, 112.72592], d: [-7.12965, 112.72630] },
+        { id: 13, pickup: 'Stasiun Pasar Turi', dropoff: 'Telang', fare: 60000, p: [-7.24841, 112.73131], d: [-7.12965, 112.72630] },
+        { id: 14, pickup: 'Stasiun Gubeng', dropoff: 'Telang', fare: 55000, p: [-7.26541, 112.75201], d: [-7.12965, 112.72630] },
+        { id: 15, pickup: 'Bandara Juanda', dropoff: 'Telang', fare: 75000, p: [-7.37983, 112.78685], d: [-7.12965, 112.72630] }
+    ];
+
+    const drivers = [
+        { id: 1, name: 'Ahmad Rizki', nim: '085704843430', plate: 'Honda Beat • M 4321 UTM', rating: 4.9, gender: 'male', distM: 250, eta: 2, status: 'available', lat: -7.1286, lng: 112.7245, paid: true, points: 145, completed: 24 },
+        { id: 2, name: 'Siti Aisyah', nim: '085704843430', plate: 'Honda Scoopy • M 2190 BK', rating: 4.9, gender: 'female', distM: 420, eta: 3, status: 'available', lat: -7.1304, lng: 112.7258, paid: true, points: 110, completed: 19 },
+        { id: 3, name: 'Bagus Pratama', nim: '085704843430', plate: 'Yamaha NMAX • M 7781 AB', rating: 4.8, gender: 'male', distM: 680, eta: 4, status: 'busy', lat: -7.1269, lng: 112.7219, paid: true, points: 90, completed: 15 }
+    ];
+
+    const warungs = [
+        { id: 1, name: 'Ayam Geprek Telang', loc: 'Jl. Raya Telang', menu: 'Geprek Lv 1-5 (Rp12rb)', open: true },
+        { id: 2, name: 'Warung Lalapan UTM', loc: 'Depan Gerbang UTM', menu: 'Lele / Ayam Bakar (Rp13rb)', open: true },
+        { id: 3, name: 'Kantin Fakultas Teknik', loc: 'Dalam Kampus UTM', menu: 'Nasi Campur & Es Teh (Rp10rb)', open: true }
+    ];
+
     let pendingDrivers = [];
     let pendingWarungs = [];
     let usersList = [
@@ -1442,6 +1459,88 @@
     let tripLine = null, tripDrvMarker = null;
     let waitInterval = null;
     let gmapsLoaded = false;
+
+    /* ============================================================
+       FUNGSI UTILITAS UMUM & GOOGLE MAPS API
+       ============================================================ */
+    let toastTimer = null;
+    function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const txt = document.getElementById('toast-msg');
+        if (!box || !txt) return;
+        txt.textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+        safeIcons();
+    }
+
+    function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    }
+
+    function hideNav() {
+        const nav = document.getElementById('consumer-nav');
+        if (nav) {
+            nav.classList.add('hidden');
+            nav.classList.remove('flex');
+        }
+    }
+
+    function safeIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+
+    function formatRp(num) {
+        return 'Rp' + (Number(num) || 0).toLocaleString('id-ID');
+    }
+
+    function haversineKm(a, b) {
+        const toRad = x => (x * Math.PI) / 180;
+        const R = 6371;
+        const dLat = toRad(b[0] - a[0]);
+        const dLon = toRad(b[1] - a[1]);
+        const lat1 = toRad(a[0]);
+        const lat2 = toRad(b[0]);
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function saveGmapsApiKey() {
+        const key = document.getElementById('adm-gmaps-key').value.trim();
+        try {
+            if (key) localStorage.setItem('mtm_gmaps_key', key);
+            else localStorage.removeItem('mtm_gmaps_key');
+        } catch (e) {}
+        loadSavedGmapsApi();
+        showToast(key ? 'API Key Google Maps disimpan!' : 'API Key dihapus. Menggunakan Google Maps Road Tiles.');
+    }
+
+    function loadSavedGmapsApi() {
+        let key = '';
+        try { key = localStorage.getItem('mtm_gmaps_key') || ''; } catch (e) {}
+        const inp = document.getElementById('adm-gmaps-key');
+        const badge = document.getElementById('gmaps-api-status');
+        if (inp) inp.value = key;
+        if (key && !gmapsLoaded) {
+            gmapsLoaded = true;
+            const s = document.createElement('script');
+            s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places`;
+            s.async = true;
+            document.head.appendChild(s);
+            if (badge) badge.textContent = 'Google Maps API Aktif';
+        } else if (badge) {
+            badge.textContent = key ? 'Google Maps API Aktif' : 'Google Tiles Aktif';
+        }
+    }
 
     /* ============================================================
        AUTENTIKASI & NAVIGASI LAYAR (PRODUCTION)
